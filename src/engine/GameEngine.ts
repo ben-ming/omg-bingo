@@ -35,6 +35,7 @@ export function createInitialState(playerName: string): GameState {
       zhouXiao: 0,
       wangYi: 0,
       narrator: 0,
+      inner: 0,
     },
     selfValue: 50, // 自我值初始50，范围0-100
     flags: {},

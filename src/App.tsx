@@ -23,7 +23,6 @@ export default function App() {
     getCurrentLine,
     advance,
     makeChoice,
-    saveGame,
     loadGame,
     getSaveSlots,
     replacePlayerName,
