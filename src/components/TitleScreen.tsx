@@ -1,4 +1,20 @@
 // src/components/TitleScreen.tsx
+//
+// ============================================================
+// 【标题画面组件】
+// 游戏打开时看到的第一个界面。
+// 负责：
+//   - 显示游戏标题《秋日之交》
+//   - 输入/记住玩家名字（新游戏时）
+//   - 展示存档列表（读档 / 删档 / 重命名）
+//   - 提供「迁移码」导入导出（跨设备转移存档）
+//   - 入口进入「开发者」板块（内置两本教程）
+//
+// ⛔ 通常不需要改这个文件。
+// ✅ 改游戏标题/副标题 → src/config.ts 的 GAME_CONFIG
+// ✅ 改存档槽数量     → src/engine/SaveManager.ts 的 MAX_SLOTS
+// ✅ 改教程内容       → 游戏内开发者板块（或本组件里的教程文案）
+// ============================================================
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { SaveData } from '../types/game';
@@ -8,6 +24,7 @@ interface TitleScreenProps {
   onNewGame: (name: string) => void;
   onLoadGame: (slot: number) => void;
   slots: (SaveData | null)[];
+  onOpenDeveloper: () => void; // 打开开发者板块
 }
 
 type Phase = 'main' | 'nameInput' | 'saveList' | 'slotAction' | 'exportCode' | 'importCode' | 'renaming';
@@ -68,7 +85,7 @@ const textareaStyle: React.CSSProperties = {
   wordBreak: 'break-all', fontFamily: 'monospace',
 };
 
-export default function TitleScreen({ onNewGame, onLoadGame, slots }: TitleScreenProps) {
+export default function TitleScreen({ onNewGame, onLoadGame, slots, onOpenDeveloper }: TitleScreenProps) {
   const [phase, setPhase] = useState<Phase>('main');
   const [playerName, setPlayerName] = useState('');
   const [nameError, setNameError] = useState('');
@@ -177,6 +194,11 @@ export default function TitleScreen({ onNewGame, onLoadGame, slots }: TitleScree
               <motion.button style={btnStyle} onClick={() => { refreshSlots(); setPhase('saveList'); }}
                 whileHover={{ scale: 1.03, background: 'rgba(255,255,255,0.55)' }} whileTap={{ scale: 0.97 }}>
                 存  档  列  表
+              </motion.button>
+              <motion.button style={{ ...btnStyle, background: 'rgba(99,102,241,0.25)', color: 'rgba(255,255,255,0.95)', border: '1px solid rgba(255,255,255,0.45)' }}
+                onClick={onOpenDeveloper}
+                whileHover={{ scale: 1.03, background: 'rgba(99,102,241,0.45)' }} whileTap={{ scale: 0.97 }}>
+                开  发  者
               </motion.button>
             </div>
           </motion.div>

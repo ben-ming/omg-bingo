@@ -1,3 +1,21 @@
+// src/store/gameStore.ts
+//
+// ============================================================
+// 【游戏状态中心】
+// 整个游戏所有状态的唯一来源（用 React Hook useGameStore 管理）。
+// 负责：
+//   - 记录当前阶段（标题/输名/进行中/选择/存档/读档/结局/开发者）
+//   - 保存所有游戏数据（好感度、自我值、当前场景、玩家名等）
+//   - 注册所有场景（registerScenes），供剧情查询
+//   - 提供各种操作：新游戏、推进对话、做选择、存档、读档、
+//     替换玩家名、返回标题等
+//   - ⭐【进入场景自动增减属性】在这里实现：每当跳进一个新场景，
+//     自动应用该场景的"入场效果"（entryEffects），无需玩家选择。
+//
+// ⛔ 通常不需要改这个文件（除非你想改游戏流程逻辑）。
+// ✅ 加新剧情 → 把 .txt 剧本丢进 src/data/scripts/ 即可，这里会自动注册
+// ✅ 改数值逻辑/结局 → src/engine/GameEngine.ts
+// ============================================================
 import { useState, useCallback } from 'react';
 import type { GameState, Scene, Choice } from '../types/game';
 import { GameEngine, createInitialState } from '../engine/GameEngine';
@@ -11,7 +29,8 @@ export type GamePhase =
   | 'choice'       // 等待玩家选择
   | 'saving'       // 存档界面
   | 'loading'      // 读档界面
-  | 'ending';      // 结局界面
+  | 'ending'       // 结局界面
+  | 'developer';   // 开发者板块
 
 // 场景注册表，所有场景都在这里注册
 const sceneRegistry: Record<string, Scene> = {};
@@ -35,12 +54,23 @@ export function useGameStore() {
   const [currentEnding, setCurrentEnding] = useState<string>('');
   const [saveMessage, setSaveMessage] = useState<string>('');
 
+  // ✅⭐ 进入场景自动增减属性：
+  // 把要进入的场景的入口效果（entryEffects）应用一次。
+  // 只有真正"刚进入这个场景"时才应用（场景切换时），避免重复累加。
+  const enterSceneWithEffects = useCallback((state: GameState): GameState => {
+    const scene = getScene(state.currentSceneId);
+    if (!scene) return state;
+    return GameEngine.applySceneEntryEffects(state, scene);
+  }, []);
+
   // 新游戏
   const startNewGame = useCallback((playerName: string) => {
     const initial = createInitialState(playerName);
-    setGameState(initial);
+    // 开场场景也允许带入场效果
+    const withEffects = enterSceneWithEffects(initial);
+    setGameState(withEffects);
     setPhase('playing');
-  }, []);
+  }, [enterSceneWithEffects]);
 
   // 获取当前场景
   const getCurrentScene = useCallback((): Scene | null => {
@@ -70,36 +100,45 @@ export function useGameStore() {
 
     const next = GameEngine.nextLine(gameState, scene);
 
+    // ⭐ 场景切换时应用新场景的"入场自动增减属性"：
+    // 只有当 currentSceneId 变化了（刚跳进一个新场景）才应用一次，
+    // 这样同一个场景里的多次点击推进不会重复加减数值。
+    const sceneSwitched = next.currentSceneId !== gameState.currentSceneId;
+    const nextWithEffects = sceneSwitched ? enterSceneWithEffects(next) : next;
+
     // 推进后检查是否需要显示选项
-    const nextScene = getScene(next.currentSceneId);
-    if (nextScene && GameEngine.isWaitingForChoice(next, nextScene)) {
-      setGameState(next);
+    const nextScene = getScene(nextWithEffects.currentSceneId);
+    if (nextScene && GameEngine.isWaitingForChoice(nextWithEffects, nextScene)) {
+      setGameState(nextWithEffects);
       setPhase('choice');
       return;
     }
 
     // 检查是否到达结局场景
-    if (next.currentSceneId.startsWith('ending_')) {
-      const ending = GameEngine.determineEnding(next);
+    if (nextWithEffects.currentSceneId.startsWith('ending_')) {
+      const ending = GameEngine.determineEnding(nextWithEffects);
       setCurrentEnding(ending);
-      setGameState(next);
+      setGameState(nextWithEffects);
       setPhase('ending');
       return;
     }
 
-    setGameState(next);
+    setGameState(nextWithEffects);
     setPhase('playing');
 
     // 自动存档
-    const dayLabel = `第${next.currentDay}天`;
-    SaveManager.autoSave(next, dayLabel);
-  }, [gameState, getCurrentScene]);
+    const dayLabel = `第${nextWithEffects.currentDay}天`;
+    SaveManager.autoSave(nextWithEffects, dayLabel);
+  }, [gameState, getCurrentScene, enterSceneWithEffects]);
 
   // 玩家做出选择
   const makeChoice = useCallback(
     (choice: Choice) => {
       if (!gameState) return;
-      const next = GameEngine.makeChoice(gameState, choice);
+      // 先应用选项本身的效果（选择后的好感度/自我值加减）
+      let next = GameEngine.makeChoice(gameState, choice);
+      // ⭐ 再应用跳转目标场景的"入场自动增减属性"
+      next = enterSceneWithEffects(next);
 
       // 检查是否到达结局
       if (next.currentSceneId.startsWith('ending_')) {
@@ -117,7 +156,7 @@ export function useGameStore() {
       const dayLabel = `第${next.currentDay}天`;
       SaveManager.autoSave(next, dayLabel);
     },
-    [gameState]
+    [gameState, enterSceneWithEffects]
   );
 
   // 手动存档

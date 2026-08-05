@@ -1,16 +1,30 @@
 // src/App.tsx
+//
+// ============================================================
+// 【根组件】
+// 控制整个游戏的「当前画面」：标题/游戏/结局/存档面板/开发者板块
+// 你通常不需要改这里
+// ✅ 改结局标题 → src/config.ts
+// ✅ 改剧情     → 游戏里「开发者」板块（标题画面 → 开发者）
+// ============================================================
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from './store/gameStore';
 import { SaveManager } from './engine/SaveManager';
+import { ENDINGS_CONFIG, BACKGROUNDS_CONFIG, SPRITES_CONFIG } from './config';
 import TitleScreen from './components/TitleScreen';
 import Background from './components/Background';
 import CharacterSprite from './components/CharacterSprite';
 import DialogBox from './components/DialogBox';
 import ChoicePanel from './components/ChoicePanel';
 import SaveLoadPanel from './components/SaveLoadPanel';
+import DeveloperMode from './components/DeveloperMode';
 
-import './data/day01';
+// ============================================================
+// ⭐ 剧情加载：游戏自动读取 src/data/scripts/ 里的所有 .txt 剧本
+// 改剧情 → 把 .txt 放进 src/data/scripts/ 文件夹，刷新即可生效
+// ============================================================
+import './data';
 
 export default function App() {
   const {
@@ -33,11 +47,19 @@ export default function App() {
   const currentScene = getCurrentScene();
   const slots = getSaveSlots();
 
-  // 背景跨行保持
+  // 背景跨行保持：当前行设置了背景就更新，没设置就保持上一个
   const [currentBackground, setCurrentBackground] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (currentLine?.background) setCurrentBackground(currentLine.background);
   }, [currentLine]);
+
+  // 从 config 读取当前行的背景图 URL（没图就是 undefined，显示默认渐变）
+  const backgroundUrl = currentBackground ? BACKGROUNDS_CONFIG[currentBackground] : undefined;
+
+  // 从 config 读取当前角色的立绘图 URL
+  const spriteUrl = currentLine && currentLine.character !== 'narrator' && currentLine.character !== 'inner'
+    ? SPRITES_CONFIG[currentLine.character]?.[currentLine.expression ?? 'normal']
+    : undefined;
 
   // 存档 toast
   const [saveToast, setSaveToast] = useState('');
@@ -81,6 +103,15 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [phase, advance, setPhase, gameState]);
 
+  // 开发者板块
+  if (phase === 'developer') {
+    return (
+      <div style={{ width: '100vw', height: '100vh', overflow: 'hidden' }}>
+        <DeveloperMode onBack={() => setPhase('title')} />
+      </div>
+    );
+  }
+
   // 标题页
   if (phase === 'title') {
     return (
@@ -89,6 +120,7 @@ export default function App() {
           onNewGame={startNewGame}
           onLoadGame={loadGame}
           slots={slots}
+          onOpenDeveloper={() => setPhase('developer')}
         />
       </div>
     );
@@ -103,10 +135,8 @@ export default function App() {
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '24px',
       }}>
         <p style={{ color: 'white', fontSize: '24px', fontWeight: 'bold', textShadow: '0 2px 12px rgba(0,0,0,0.2)' }}>
-          {currentEnding === 'ending_best' && '「自己的圈子」'}
-          {currentEnding === 'ending_all_friends_lost_self' && '「全员好友」'}
-          {currentEnding === 'ending_lonely' && '「一个人也挺好」'}
-          {currentEnding === 'ending_normal' && '「普通的一学期」'}
+          {/* 结局标题从 config.ts 的 ENDINGS_CONFIG 里读取 */}
+          {ENDINGS_CONFIG[currentEnding as keyof typeof ENDINGS_CONFIG]?.title ?? currentEnding}
         </p>
         <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>感谢游玩 秋日之交</p>
         <motion.button
@@ -135,12 +165,12 @@ export default function App() {
   // 游戏主界面
   return (
     <div style={{ width: '100vw', height: '100vh', overflow: 'hidden', position: 'relative' }}>
-      {/* 背景 */}
-      <Background src={currentBackground} />
+      {/* 背景（图片从 config.ts 的 BACKGROUNDS_CONFIG 配置，没图就显示蓝色渐变）*/}
+      <Background src={backgroundUrl} />
 
-      {/* 角色立绘 */}
-      {currentLine && currentLine.character !== 'narrator' && (
-        <CharacterSprite expression={currentLine.expression} position="center" visible={true} />
+      {/* 角色立绘（图片从 config.ts 的 SPRITES_CONFIG 配置，没图就显示占位灰块）*/}
+      {currentLine && currentLine.character !== 'narrator' && currentLine.character !== 'inner' && (
+        <CharacterSprite src={spriteUrl} expression={currentLine.expression} position="center" visible={true} />
       )}
 
       {/* 顶部按钮 */}

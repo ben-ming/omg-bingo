@@ -1,75 +1,83 @@
-# React + TypeScript + Vite
+# 🍂 秋日之交（Omg! Bingo!）
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+一个基于 **Vite + React + TypeScript** 制作的**青春校园题材**网页文字冒险游戏（Visual Novel）。
 
-Currently, two official plugins are available:
+秋天，是相遇的季节。转学来的你走进陌生的教室，遇见了六个人——开朗的**范同**、话少但不冷漠的**哲函**、活泼爱交朋友的**陆景**、安静低调的**沈颜**、可靠有担当的**芹淄**，还有爱热闹的**王宜**。你所说的每一句话、做的每一个选择，都会悄悄改变你和他们的关系，也决定故事走向不同的结局。
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## 🎮 游戏特色
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **全中文写作，零门槛**：剧情用纯文本 `.txt` 剧本撰写，任何人（哪怕完全不懂代码）都能轻松投稿和创作剧情。
+- **好感度 × 自我值**：你的每个选项都会增减各角色的好感度，以及主角「自我」的成长值，共同决定结局走向。
+- **多个结局**：既有和某人修成正果的专属结局，也有全员好友、孤独收场、普通日常等多种走向。
+- **玻璃拟态 UI**：清爽通透的界面，配合打字机对话、角色立绘与背景切换。
+- **本地存档系统**：支持多槽位存档 / 自动存档 / 重命名 / 删除，还能用**迁移码**在设备间转移存档。
+- **内置语法检测器**：开发者模式下，把写好的剧本贴进去就能自动检查语法错误，并逐行高亮提示。
 
-## Expanding the ESLint configuration
+---
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## ▶️ 本地运行
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+```bash
+# 安装依赖（第一次）
+npm install
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+# 启动游戏
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+打开浏览器访问 `http://localhost:5173` 即可游玩。
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+> 📖 **最详细的教程就藏在游戏里**：标题画面 →「开发者」，内置了「怎么写剧情」「如何改设置」「如何上传到 GitHub」等完整说明书。
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+---
+
+## ✍️ 剧情创作（人人可参与）
+
+只需写一个纯文字的 `.txt` 文件，丢进 `src/data/scripts/` 文件夹，刷新游戏就自动生效。剧本语法简单到看一眼就会：
 
 ```
+场景：第一天_早晨
+范同(开心)：{player}，你来啦！
+选择：
+- 坐到他旁边 → 第二天_早晨 [好感度:范同:5]
+- 找个角落坐 → 第二天_早晨 [自我值:2]
+```
+
+想投稿剧情？把写好的内容发给项目作者，或在游戏内「开发者 → 贡献玩家」查看完整写法指引。
+
+---
+
+## 🧱 技术栈
+
+| 类别 | 技术 |
+|---|---|
+| 框架 | React 18 + Vite |
+| 语言 | TypeScript |
+| 动画 | Framer Motion |
+| 存储 | localStorage（异或编码 + 校验和） |
+| 剧情 | 自定义 `.txt` 剧本解析器 |
+
+---
+
+## 📁 项目结构（简版）
+
+```
+omg-bingo/
+├── src/
+│   ├── config.ts             设置中心（角色/颜色/速度/结局）
+│   ├── data/scripts/         ⭐ 剧情文件夹（.txt 剧本）
+│   ├── engine/               游戏引擎 + 存档管理器
+│   ├── store/                全局状态
+│   └── components/           界面组件
+└── README.md
+```
+
+---
+
+## 📌 开源
+
+本项目使用 [MIT License](LICENSE)。欢迎 fork、二次创作与投稿剧情。
+
+> 💬 想让游戏飞得更高？欢迎提 Issue 反馈，或贡献你的「第二天」「第三天」剧情！

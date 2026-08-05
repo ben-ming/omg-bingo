@@ -1,8 +1,17 @@
 // src/components/DialogBox.tsx
+//
+// ============================================================
+// 【对话框组件】
+// 显示角色名字、逐字打出对话文字、点击继续
+//
+// ⛔ 不需要改这个文件
+// ✅ 调整打字速度 → 去 src/config.ts 的 GAME_CONFIG.textSpeed
+// ============================================================
 import { useEffect, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import type { CharacterId } from '../types/game';
 import { CHARACTERS } from '../engine/GameEngine';
+import { GAME_CONFIG } from '../config';
 
 interface DialogBoxProps {
   characterId: CharacterId;
@@ -11,8 +20,6 @@ interface DialogBoxProps {
   onAdvance: () => void;
   isWaitingChoice: boolean;
 }
-
-const TEXT_SPEED = 40;
 
 export default function DialogBox({
   characterId, text, playerName, onAdvance, isWaitingChoice,
@@ -36,13 +43,13 @@ export default function DialogBox({
       if (indexRef.current < finalText.length) {
         indexRef.current += 1;
         setDisplayedText(finalText.slice(0, indexRef.current));
-        timerRef.current = setTimeout(tick, TEXT_SPEED);
+        timerRef.current = setTimeout(tick, GAME_CONFIG.textSpeed);
       } else {
         setIsFinished(true);
       }
     };
-    timerRef.current = setTimeout(tick, TEXT_SPEED);
-    return () => { if (timerRef.current) clearTimeout(timerRef.current); };
+    timerRef.current = setTimeout(tick, GAME_CONFIG.textSpeed);
+    return () => { if (timerRef.current) clearTimeout(timerRef.current); }; // 组件卸载时清除定时器
   }, [finalText]);
 
   const handleClick = () => {

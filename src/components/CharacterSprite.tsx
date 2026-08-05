@@ -1,3 +1,12 @@
+// src/components/CharacterSprite.tsx
+//
+// ============================================================
+// 【角色立绘组件】
+// 显示角色的立绘图片，支持淡入淡出动画
+//
+// ⛔ 不需要改这个文件
+// ✅ 添加/更换立绘图片 → 去 src/config.ts 的 SPRITES_CONFIG
+// ============================================================
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Expression } from '../types/game';
 

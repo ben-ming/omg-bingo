@@ -1,4 +1,17 @@
 // src/components/SaveLoadPanel.tsx
+//
+// ============================================================
+// 【存档 / 读档面板组件】
+// 游戏中按保存/读取键时弹出的界面。
+// 通过 mode 区分两种用途：
+//   mode='save'  → 显示 10 个槽位，点某个槽就把当前进度存进去
+//   mode='load'  → 显示 10 个槽位，点某个槽就读取那次的进度
+// 每个槽位会显示存档时间、档案名、所属天数等。
+//
+// ⛔ 通常不需要改这个文件。
+// ✅ 改存档槽数量     → src/engine/SaveManager.ts 的 MAX_SLOTS
+// ✅ 存档/读档逻辑   → src/engine/SaveManager.ts
+// ============================================================
 import { motion } from 'framer-motion';
 import type { SaveData } from '../types/game';
 
