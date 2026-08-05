@@ -235,9 +235,7 @@ export function validateScript(text: string): ValidationResult {
       // 检查箭头右边有没有场景名
       const arrowMatch = line.match(/[→>]\s*(\S+)/);
       if (arrowMatch) {
-        const target = arrowMatch[1];
-        // 检查 target 是否包含生日/天数标注
-        // 只是检查，不报错
+        // 选项行有跳转目标，合法
       } else if (/→/.test(line) || />/.test(line)) {
         issues.push({
           line: lineNum,
