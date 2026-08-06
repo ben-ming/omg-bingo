@@ -30,6 +30,11 @@ export type CharacterId =
   | 'qinZi'
   | 'zhouXiao'
   | 'wangYi'
+  | 'player'          // 玩家（你）
+  | 'englishTeacher'   // 英语老师
+  | 'headTeacher'      // 班主任（与英语老师好感度同步）
+  | 'mathTeacher'      // 数学老师
+  | 'chineseTeacher'   // 语文老师
   | 'narrator'
   | 'inner';
 
@@ -49,6 +54,7 @@ export interface DialogLine {
   text: string;
   expression?: Expression;
   background?: string; // 背景图文件名，不填则沿用上一个
+  displayName?: string; // 如果填了，对话框显示这个名字而不是角色真名（用于 ??? 语法）
 }
 
 // 选项
@@ -65,6 +71,12 @@ export interface ChoiceEffect {
   value: number; // 正负都可以
 }
 
+// 条件分支
+export interface ConditionBranch {
+  condition: string; // 条件表达式，如 "好感度:范同>5" 或 "自我值>30" 或 "flag:已帮助范同"
+  sceneId: string;   // 条件满足时跳转的场景
+}
+
 // 场景（一段剧情）
 export interface Scene {
   id: string;
@@ -74,6 +86,8 @@ export interface Scene {
   entryEffects?: ChoiceEffect[]; // ⭐【进入场景时自动生效的属性效果】
   // 写法：只要角色（无论怎么）进入这个场景，就自动增减属性，不需要玩家做选择。
   // 用法：在剧本里写 场景：xxx [好感度:角色名:5] [自我值:2] 就会自动生成。
+  conditions?: ConditionBranch[]; // 如果（多）否则条件分支
+  defaultNext?: string; // 如果（多）否则里的「否则」默认跳转
 }
 
 // 游戏状态

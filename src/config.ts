@@ -22,6 +22,11 @@ export const CHARACTERS_CONFIG = {
   qinZi:    { name: '芹淄',  color: '#4CAF7D' }, // 绿色，可靠有担当
   zhouXiao: { name: '舟晓',  color: '#78909C' }, // 灰蓝色（暂未出场）
   wangYi:   { name: '王宜',  color: '#E57373' }, // 红色，爱热闹活泼
+  englishTeacher: { name: '英语老师', color: '#26C6DA' }, // 青色，英语老师
+  headTeacher:    { name: '班主任',   color: '#26C6DA' }, // 青色，与英语老师同色（好感度同步）
+  mathTeacher:    { name: '数学老师', color: '#AB47BC' }, // 紫色，数学老师
+  chineseTeacher: { name: '语文老师', color: '#8D6E63' }, // 棕色，语文老师
+  player:         { name: '你',       color: '#FFFFFF' }, // 白色，玩家（没有好感度）
 };
 
 
@@ -38,7 +43,7 @@ export const GAME_CONFIG = {
 
   // 游戏从哪个场景开始（通常不需要改）
   // 注意：要和剧本里的「场景：」名字完全一样
-  firstScene: '第一天_早晨_开始',
+  firstScene: '第一天_早晨_学校门口',
 
   // 自我值初始值（0-100之间）
   initialSelfValue: 50,

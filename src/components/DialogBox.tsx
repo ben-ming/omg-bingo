@@ -17,12 +17,13 @@ interface DialogBoxProps {
   characterId: CharacterId;
   text: string;
   playerName: string;
+  displayName?: string; // ??? 语法：显示这个名字而不是角色真名
   onAdvance: () => void;
   isWaitingChoice: boolean;
 }
 
 export default function DialogBox({
-  characterId, text, playerName, onAdvance, isWaitingChoice,
+  characterId, text, playerName, displayName, onAdvance, isWaitingChoice,
 }: DialogBoxProps) {
   const [displayedText, setDisplayedText] = useState('');
   const [isFinished, setIsFinished] = useState(false);
@@ -32,6 +33,9 @@ export default function DialogBox({
   const character = CHARACTERS[characterId];
   const isNarrator = characterId === 'narrator';
   const isInner = characterId === 'inner';
+  const isPlayer = characterId === 'player'; // 玩家"你"：显示玩家输入的名字
+  // 显示名优先级：displayName（??? 语法）> 玩家名（你）> 角色真名
+  const shownName = displayName ?? (isPlayer ? playerName : character?.name ?? '');
   const processedText = text.replace(/\{player\}/g, playerName);
   const finalText = isInner ? `*${processedText}*` : processedText;
 
@@ -97,19 +101,21 @@ export default function DialogBox({
                 background: `${character.color}22`,
                 border: `1px solid ${character.color}55`,
               }}>
-                {character.name}
+                {shownName}
               </div>
             </div>
           )}
 
-          {/* 文字 */}
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {/* 文字：内容变多时在框内滚动，而非溢出屏外 */}
+          <div style={{ flex: 1, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', minHeight: 0, overflow: 'hidden' }}>
             <p style={{
               color: 'rgba(0,0,0,0.75)',
               lineHeight: '1.9', margin: 0,
               fontSize: isNarrator || isInner ? '14px' : '16px',
               textAlign: 'center',
               fontStyle: isNarrator || isInner ? 'italic' : 'normal',
+              maxHeight: '100%',
+              overflowY: 'auto',
             }}>
               {displayedText}
               {!isFinished && (

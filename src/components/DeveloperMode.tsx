@@ -9,17 +9,15 @@
 // 现在的剧本格式是全中文的，特别简单：
 //   场景：第一天_我的场景
 //   旁白：这里写旁白
-//   内心：这里写心里话
-//   范同(开心)：这里写角色说的话
+//   OS：这里写心里话
+//   范同（开心）：这里写角色说的话
 //
 // 手机用备忘录、电脑用记事本都能写。
 // ============================================================
 
-import { useState, useCallback, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import type { CSSProperties, ReactNode } from 'react';
-import { validateScript } from '../utils/scriptValidator';
-import type { ValidationIssue } from '../utils/scriptValidator';
 
 interface DeveloperModeProps {
   onBack: () => void;
@@ -95,23 +93,6 @@ const tabActive: CSSProperties = {
   color: 'rgba(15,23,42,0.9)',
   boxShadow: '0 2px 14px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.9)',
 };
-
-const primaryBtn: CSSProperties = {
-  ...btn,
-  background: 'rgba(99,102,241,0.5)',
-  color: 'rgba(255,255,255,0.95)',
-  border: '1px solid rgba(255,255,255,0.4)',
-  fontSize: 14,
-  padding: '10px 24px',
-};
-
-const issueBox = (type: 'error' | 'warn'): CSSProperties => ({
-  background: type === 'error' ? 'rgba(239,68,68,0.15)' : 'rgba(245,158,11,0.15)',
-  border: '1px solid ' + (type === 'error' ? 'rgba(239,68,68,0.4)' : 'rgba(245,158,11,0.4)'),
-  borderRadius: 12,
-  padding: '12px 16px',
-  marginBottom: 8,
-});
 
 const backBtn: CSSProperties = {
   ...btn,
@@ -212,19 +193,24 @@ function TableOfContents({ items }: { items: { id: string; label: string }[] }) 
 // 📝 贡献玩家教程（只讲怎么写剧情，手机电脑都能写）
 // ============================================================
 const CONTRIB_TOC = [
-  { id: 'c-what', label: '你要做什么' },
+  { id: 'c-what', label: '🎯 你要做什么' },
   { id: 'c-template', label: '🚀 直接套用的模板' },
-  { id: 'c-scene', label: '场景怎么写' },
-  { id: 'c-lines', label: '四种写法（旁白/内心/角色）' },
-  { id: 'c-expr', label: '表情用中文' },
-  { id: 'c-bg', label: '背景用中文' },
-  { id: 'c-choice', label: '选项和分支' },
-  { id: 'c-effect', label: '好感度 / 自我值' },
-  { id: 'c-chars', label: '角色名对照表' },
-  { id: 'c-player', label: '{player} 玩家名字' },
+  { id: 'c-scene', label: '🧱 场景怎么写' },
+  { id: 'c-lines', label: '💬 四种写法（旁白/OS/角色/你）' },
+  { id: 'c-player', label: '🙋 “你”怎么说话' },
+  { id: 'c-expr', label: '🎭 表情用中文' },
+  { id: 'c-hidden', label: '🕵️ 神秘角色？？？（隐藏名字）' },
+  { id: 'c-bg', label: '🖼️ 背景用中文' },
+  { id: 'c-choice', label: '🔀 选项和分支' },
+  { id: 'c-effect', label: '📊 好感度 / 自我值' },
+  { id: 'c-if', label: '🔀🔀 如果（多）否则（剧情分叉）' },
+  { id: 'c-lenient', label: '📐 严格语法（只认一种写法）' },
+  { id: 'c-chars', label: '🧑‍🤝‍🧑 角色名对照表' },
+  { id: 'c-teachers', label: '🧑‍🏫 老师角色 + 好感度同步' },
+  { id: 'c-player-tag', label: '📛 {player} 玩家名字' },
   { id: 'c-device', label: '📱 手机 / 💻 电脑怎么写' },
-  { id: 'c-submit', label: '写完后怎么交给我' },
-  { id: 'c-check', label: '交之前检查一遍' },
+  { id: 'c-submit', label: '📤 写完后怎么交给我' },
+  { id: 'c-check', label: '✅ 交之前检查一遍' },
 ];
 
 // ============================================================
@@ -234,10 +220,11 @@ const CONTRIB_TOC = [
 function ContribTutorial() {
   return (
     <>
-      <Section id="c-what" icon="🎯" title="你要做什么">
+      <Section id="c-what" icon="🎯" title="你要做什么（先读这一段）">
         <p>你负责写「剧情」——也就是游戏里的台词、选项和故事走向。</p>
         <p>写好后，<b>把整段内容复制、发给我</b>，我会手动加进游戏里。</p>
         <p>全程<b>不需要懂代码</b>，也不用碰任何文件，只用会打字、会复制粘贴。手机备忘录、电脑记事本都能写。</p>
+        <p>你写的东西叫做<b>「剧本」</b>，本质上就是一份<b>普通的中文文字</b>，一行一句台词，用「：」冒号连接。就这么简单。</p>
       </Section>
 
       <Section id="c-template" icon="🚀" title="直接套用的模板（复制它，改里面的字就行）">
@@ -245,52 +232,83 @@ function ContribTutorial() {
         <CodeBlock>{`场景：第二天_我的新场景
 背景：教室
 旁白：……
-内心：……
-范同(开心)：……
+OS：……
+范同（开心）：……
+你：……
 选择：
-- 选项一 → 第二天_结果一 [好感度:范同:5]
-- 选项二 → 第二天_结果二 [自我值:2]`}</CodeBlock>
+- 选项一 → 第二天_结果一（范同：好感度+5）
+- 选项二 → 第二天_结果二（自我值：+2）`}</CodeBlock>
         <p>想多写几句台词？就在「旁白：」那行下面多写几行，一行一句：</p>
         <CodeBlock>{`场景：第二天_我的新场景
 旁白：第一句。
 旁白：第二句。
-内心：心里话。
-陆景(开心)：她开口了！`}</CodeBlock>
-        <p>看到没——就是「<b>冒号 + 一句话</b>」，超级简单。</p>
+OS：心里话。
+陆景（开心）：她开口了！
+你：我也打个招呼吧。`}</CodeBlock>
+        <p>看到没——就是「<b>冒号 + 一句话</b>」，超级简单。每一行都是一个动作或一句台词，从上到下按顺序播放。</p>
       </Section>
 
       <Section id="c-scene" icon="🧱" title="场景怎么写">
         <p><b>场景 = 一段剧情。</b>整个故事就是一个个场景串起来的。</p>
         <p>每个场景用一行 <b>「场景：……」</b> 开头：</p>
         <CodeBlock>{`场景：第二天_教室门口`}</CodeBlock>
+        <p>场景行也可以带<b>「进入效果」</b>——进入这个场景就自动生效：</p>
+        <CodeBlock>{`场景：第二天_教室门口（范同：好感度+5）`}</CodeBlock>
         <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
           <li><b>强烈建议</b>名字带上「第几天_」，比如 <b>第二天_教室门口</b>，这样永远不会重名。</li>
-          <li>一个场景写完，空一行，再写下一个场景。</li>
+          <li>一个场景写完，<b>空一行</b>，再写下一个场景。</li>
           <li>所有场景的名字<b>不能重复</b>（重复的话后写的会盖掉先写的）。</li>
+          <li>场景标记<b>只认「场景：」</b>，不认英文 scene。</li>
         </ul>
       </Section>
 
       <Section id="c-lines" icon="💬" title="四种写法（台词怎么写）">
-        <p>在一个场景里从上往下写，游戏按顺序播放。四种开头：</p>
+        <p>在一个场景里从上往下写，游戏按顺序播放。一共四种开头：</p>
         <CodeBlock>{`旁白：这里是旁白，描述环境和动作。
-内心：这里是主角的心里话（会斜体显示）。
-范同(开心)：角色说的话。`}</CodeBlock>
+OS：这里是主角的心里话（会斜体显示）。
+范同（开心）：角色说的话。
+你：主角（你）说的话。`}</CodeBlock>
         <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
           <li><b>旁白：</b>描写场景、动作、时间。</li>
-          <li><b>内心：</b>主角心里想的。</li>
-          <li><b>角色名(表情)：</b>角色开口说话（角色名和表情都用<b>中文</b>）。</li>
+          <li><b>OS：</b>主角心里想的，会斜体显示。</li>
+          <li><b>角色名（表情）：</b>角色开口说话（角色名和表情都用<b>中文</b>）。</li>
+          <li><b>你：</b>玩家（主角）说话，对话框里显示玩家输入的名字。</li>
         </ul>
-        <p>冒号用中文「：」或英文「:」都行。</p>
+        <p>冒号<b>只用中文「：」</b>。</p>
+      </Section>
+
+      <Section id="c-player" icon="🙋" title="“你”怎么说话">
+        <p>想让<b>玩家（主角）</b>开口说话，就写 <b>你：</b> 开头：</p>
+        <CodeBlock>{`你：我叫{player}，你好！
+你（开心）：今天天气真不错！`}</CodeBlock>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li>写 <b>你</b>、<b>我</b> 或 <b>玩家</b> 都行，游戏都当成玩家说话。</li>
+          <li>对话框里会显示<b>玩家输入的名字</b>（标题画面输入的那个）。</li>
+          <li>玩家<b>没有好感度</b>，所以别给「你」加好感度效果（写了也会被忽略，不会报错）。</li>
+        </ul>
       </Section>
 
       <Section id="c-expr" icon="🎭" title="表情用中文">
         <p>角色说话时，名字后面用中文括号写表情，就这么简单：</p>
-        <CodeBlock>{`范同(开心)：哈哈哈！
-沈颜(害羞)：那个……你好。
-哲函(平常)：嗯。`}</CodeBlock>
+        <CodeBlock>{`范同（开心）：哈哈哈！
+沈颜（害羞）：那个……你好。
+哲函（平常）：嗯。`}</CodeBlock>
         <p>表情一共 6 种，都是中文：</p>
         <CodeBlock>{`平常 / 开心 / 难过 / 生气 / 惊讶 / 害羞`}</CodeBlock>
+        <p>表情<b>只认这 6 种标准写法</b>，同义词（高兴、微笑、伤心……）都不认。</p>
         <p>不写表情也没关系，默认就是「平常」。</p>
+      </Section>
+
+      <Section id="c-hidden" icon="🕵️" title="神秘角色？？？（隐藏名字）">
+        <p>想让角色说话但<b>不显示他的名字</b>（显示成「？？？」），就在括号里写 <b>？？？</b>：</p>
+        <CodeBlock>{`神秘人（？？？）：你会知道的……
+英语老师（？？？）：安静，这是惊喜。`}</CodeBlock>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li>写法：<b>角色名（？？？）：台词</b>。只认中文「？？？」。</li>
+          <li>效果：<b>对话框里显示「？？？」</b>，但这一句<b>好感度还是算在这个角色身上</b>。</li>
+          <li>例：<b>英语老师（？？？）：……</b> → 显示？？？，但好感度算英语老师（英语老师好感度会同步到班主任）。</li>
+          <li>很适合写「神秘来电」「匿名纸条」「没露脸的人」这类桥段。</li>
+        </ul>
       </Section>
 
       <Section id="c-bg" icon="🖼️" title="背景用中文">
@@ -303,26 +321,73 @@ function ContribTutorial() {
       <Section id="c-choice" icon="🔀" title="选项和分支">
         <p>想让玩家做选择，就写「选择：」，下面每行一个选项：</p>
         <CodeBlock>{`选择：
-- 选项文字 → 跳到哪个场景 [好感度:角色名:数值] [自我值:数值]`}</CodeBlock>
+- 选项文字 → 跳到哪个场景（角色名：好感度+数值）（自我值：+数值）`}</CodeBlock>
         <p>例子：</p>
         <CodeBlock>{`选择：
-- 答应他 → 第二天_答应 [好感度:范同:5]
+- 答应他 → 第二天_答应（范同：好感度+5）
 - 委婉拒绝 → 第二天_拒绝`}</CodeBlock>
         <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
-          <li>「→」用中文箭头（手机输入法一般长按「-」就能找到），或英文「&gt;」也可以。</li>
+          <li><b>「选择：」这一行不能省</b>——少了它，下面所有「- …」选项都不会被识别。</li>
+          <li>箭头<b>前后</b>、效果括号<b>前</b>的空格<b>可加可不加</b>，解析器都认。</li>
+          <li>「→」只用中文箭头，英文「&gt;」「-&gt;」都不认。</li>
           <li>箭头<b>右边</b>写要跳过去的<b>场景名</b>（记得带天数，和上面「场景：」写的名字一模一样）。</li>
           <li>选项后面可以不带效果，直接跳到下一个场景。</li>
         </ul>
       </Section>
 
       <Section id="c-effect" icon="📊" title="好感度 / 自我值">
-        <p>选项可以附带两种数值（都是可选的，不写就是 0）：</p>
-        <CodeBlock>{`[好感度:角色名:数值]   ← 某角色对你的好感，可正可负
-[自我值:数值]          ← 主角「自我」的成长，可正可负`}</CodeBlock>
+        <p>数值效果一共有两种（都是可选的，不写就是 0）：</p>
+        <p>效果<b>只能写在两个位置</b>，别的位置都不生效：</p>
+        <p>① <b>场景行</b> —— 进入这个场景就自动生效：</p>
+        <CodeBlock>{`场景：第二天_教室门口（陆景：好感度+8）`}</CodeBlock>
+        <p>② <b>选项行</b> —— 选中这个选项才生效（效果括号前<b>加不加空格都行</b>）：</p>
+        <CodeBlock>{`（角色名：好感度+数值）   ← 某角色对你的好感，可正可负
+（自我值：+数值）          ← 主角「自我」的成长，可正可负`}</CodeBlock>
         <p>例子：</p>
-        <CodeBlock>{`- 帮她把东西捡起来 → 第二天_帮助 [好感度:陆景:8]
-- 说“关我什么事” → 第二天_冷漠 [好感度:陆景:-3] [自我值:-2]`}</CodeBlock>
+        <CodeBlock>{`- 帮她把东西捡起来 → 第二天_帮助（陆景：好感度+8）
+- 说“关我什么事” → 第二天_冷漠（陆景：好感度-3）（自我值：-2）`}</CodeBlock>
+        <p><b>禁止的写法</b>（写了也不会生效，可能被忽略或变成台词显示出来）：</p>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li><b>独立成一行写效果</b>：效果那一整行会被忽略，不生效。</li>
+          <li><b>写在台词里</b>：比如「范同：你好。（范同：好感度+5）」——括号会原样显示成台词，不触发效果。</li>
+          <li><b>把选项的效果拆到下一行</b>：效果必须和选项在同一行。</li>
+        </ul>
+        <p>效果<b>只认这一种写法</b>：<b>（角色名：好感度±数值）</b>，加号减号都要写。</p>
         <p>这两个数值会影响角色结局。建议范围 <b>-10 ~ +10</b>，别写太大。</p>
+      </Section>
+
+      <Section id="c-if" icon="🔀🔀" title="如果（多）否则（剧情分叉）">
+        <p>想让剧情<b>根据条件走向不同的方向</b>，用「如果（多）否则」。放在场景最后，一行一个条件：</p>
+        <CodeBlock>{`选择：
+- 认真听课 → 第一天_听课_选择
+- 偷偷玩手机 → 第一天_玩手机_选择
+
+场景：第一天_听课_选择
+旁白：下课铃响了。
+如果（英语老师：好感度>5）：第一天_英语老师_表扬
+如果（自我值>30）：第一天_高自我_分支
+否则：第一天_普通_分支`}</CodeBlock>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li><b>如果（条件）：场景名</b> —— 从上往下挨个判断，<b>第一个满足</b>的条件生效。</li>
+          <li><b>否则：场景名</b> —— 所有条件都不满足时，跳到这里（可写可不写）。</li>
+          <li>条件可以写：<b>角色名：好感度&gt;5</b>、<b>自我值&gt;30</b>（或 &lt;、&gt;=、&lt;=、==、!=）。</li>
+          <li>括号<b>只用中文「（）」</b>，条件后面用中文冒号「：」连接场景名。</li>
+        </ul>
+      </Section>
+
+      <Section id="c-lenient" icon="📐" title="严格语法（只认一种写法）">
+        <p>游戏<b>只认标准写法</b>，写错不会自动纠正，请照模板严格写：</p>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li>💬 <b>冒号</b>：只用中文「：」。</li>
+          <li>💬 <b>括号</b>：只用中文「（）」。</li>
+          <li>💬 <b>箭头</b>：只用「→」。</li>
+          <li>💬 <b>选项开头</b>：只用「-」。</li>
+          <li>💬 <b>场景前缀</b>：只用「场景：」。</li>
+          <li>💬 <b>内心</b>：只写「OS：」。</li>
+          <li>💬 <b>表情</b>：只认 平常/开心/难过/生气/惊讶/害羞。</li>
+          <li>💬 <b>隐藏名字</b>：括号里只写「？？？」。</li>
+        </ul>
+        <p><b>一句话总结：</b>照模板抄，标点全部用中文，就不会出错。</p>
       </Section>
 
       <Section id="c-chars" icon="🧑‍🤝‍🧑" title="角色名对照表（都是中文，直接打名字）">
@@ -333,19 +398,35 @@ function ContribTutorial() {
 沈颜（紫色）    安静低调
 芹淄（绿色）    可靠有担当
 舟晓（灰蓝色）  暂未出场
-王宜（红色）    爱热闹活泼`}</CodeBlock>
-        <p>所以「范同开心地说」就写：<b>范同(开心)：……</b></p>
+王宜（红色）    爱热闹活泼
+你 / 我 / 玩家（白色）  就是玩家自己`}</CodeBlock>
+        <p>所以「范同开心地说」就写：<b>范同（开心）：……</b></p>
       </Section>
 
-      <Section id="c-player" icon="📛" title="{player} 玩家名字">
+      <Section id="c-teachers" icon="🧑‍🏫" title="老师角色 + 好感度同步">
+        <p>老师也是直接写中文名：</p>
+        <CodeBlock>{`英语老师（青色）
+班主任（青色）
+数学老师（紫色）
+语文老师（棕色）`}</CodeBlock>
+        <p>⭐ <b>特别重要：英语老师和班主任的好感度是同步的！</b></p>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li>给<b>英语老师</b>加好感，<b>班主任</b>也会一起加（反过来也一样）。</li>
+          <li>因为剧情里她俩通常是同一个人（英语老师当班主任），所以好感共用一个。</li>
+          <li>写效果时随便写哪个名字都行，另一个会自动同步。别两个人各写一份，会加两次。</li>
+        </ul>
+      </Section>
+
+      <Section id="c-player-tag" icon="📛" title="{player} 玩家名字">
         <p>想让台词里出现「玩家的名字」，就写 <b>{'{player}'}</b>，游戏会自动替换：</p>
-        <CodeBlock>{`范同(开心)：{player}，你来啦！`}</CodeBlock>
+        <CodeBlock>{`范同（开心）：{player}，你来啦！`}</CodeBlock>
       </Section>
 
       <Section id="c-device" icon="📱" title="手机 / 电脑怎么写">
         <p><b>📱 手机：</b>打开手机自带的「备忘录」或「记事本」，直接打字。换行就是新的一行，一行一句台词，写完长按全选复制。</p>
         <p><b>💻 电脑：</b>打开「记事本」（开始菜单搜“记事本”），同样直接打字，写完好 Ctrl+A 全选、Ctrl+C 复制。</p>
         <p><b>不写英文、不打代码</b>，全部用中文和冒号，就是一段普通的文字。</p>
+        <p>💡 <b>小技巧：</b>写完对照上面的「严格语法」检查一遍：冒号、括号、箭头是不是全用的中文，选项是不是「-」开头。</p>
       </Section>
 
       <Section id="c-submit" icon="📤" title="写完后怎么交给我">
@@ -359,9 +440,11 @@ function ContribTutorial() {
       <Section id="c-check" icon="✅" title="交之前检查一遍">
         <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
           <li>每个场景是不是都用 <b>场景：第几天_名字</b> 开头？</li>
+          <li>写选项时，是不是都先写了 <b>「选择：」</b> 这一行？（少了它选项不会被识别）</li>
           <li>所有「选择：」里的箭头<b>右边</b>，是不是都写了一个<b>存在</b>的场景名？</li>
-          <li>角色名是不是都在<b>对照表</b>里（中文）？</li>
-          <li>「：」是不是都用对了（中文冒号或英文冒号都行）？</li>
+          <li>「如果（条件）：场景名」的<b>右边</b>是不是也写了存在的场景名？</li>
+          <li>角色名是不是都在<b>对照表</b>里（中文），或者就是「你」？</li>
+          <li>「：」「（）」「→」是不是全用的中文？</li>
         </ul>
       </Section>
     </>
@@ -372,21 +455,122 @@ function ContribTutorial() {
 // 🛠️ 原开发者教程（完整、详细）
 // ============================================================
 const OWNER_TOC = [
-  { id: 'o-what', label: '游戏由什么组成' },
-  { id: 'o-run', label: '怎么启动游戏' },
-  { id: 'o-map', label: '文件地图' },
-  { id: 'o-arch', label: '剧情是怎么进游戏的' },
-  { id: 'o-format', label: '剧本格式全解' },
-  { id: 'o-add', label: '怎么加新剧情（手动）' },
-  { id: 'o-chars', label: '角色设置 config.ts' },
-  { id: 'o-bg', label: '背景图设置' },
-  { id: 'o-sprite', label: '立绘设置' },
-  { id: 'o-other', label: '其他设置' },
-  { id: 'o-backup', label: '备份与恢复' },
+  { id: 'o-what', label: '🎮 游戏由什么组成' },
+  { id: 'o-run', label: '🚀 怎么启动游戏' },
+  { id: 'o-map', label: '🗺️ 文件地图' },
+  { id: 'o-arch', label: '🔧 剧情是怎么进游戏的' },
+  { id: 'o-format', label: '📄 剧本格式全解' },
+  { id: 'o-syntax', label: '📐 严格语法一览' },
+  { id: 'o-if', label: '🔀 如果（多）否则 条件分支' },
+  { id: 'o-hidden', label: '🕵️ ？？？隐藏名字语法' },
+  { id: 'o-player', label: '🙋 “你”玩家角色' },
+  { id: 'o-sync', label: '🔗 英语老师/班主任好感度同步' },
+  { id: 'o-add', label: '➕ 怎么加新剧情（手动）' },
+  { id: 'o-chars', label: '🧑‍🤝‍🧑 角色设置 config.ts' },
+  { id: 'o-bg', label: '🖼️ 背景图设置' },
+  { id: 'o-sprite', label: '🎭 立绘设置' },
+  { id: 'o-other', label: '⚙️ 其他设置' },
+  { id: 'o-backup', label: '💾 备份与恢复' },
   { id: 'o-git', label: '☁️ 上传到 GitHub（版本控制）' },
-  { id: 'o-faq', label: '常见问题' },
-  { id: 'o-rescue', label: '改坏了怎么办' },
+  { id: 'o-faq', label: '❓ 常见问题' },
+  { id: 'o-rescue', label: '🆘 改坏了怎么办' },
 ];
+
+// ============================================================
+// 📋 语法检查提示词（独立 Tab）
+// ============================================================
+const PROMPT_TOC = [
+  { id: 'p-copy', label: '📋 语法检查提示词（复制给 AI 用）' },
+];
+
+const THE_PROMPT = `【角色设定】
+你是一名极其严格的剧情脚本语法审查员，用【正则表达式】逐行校验剧本是否符合 v3 语法。
+你只做一件事：对剧本每一行套用下方的正则表，匹配失败就报错并给出修正。不改剧情内容，不评价文笔。
+
+【严格模式声明】
+- 宁可报错，不可放过：任何一行过不了对应正则校验，一律判非法
+- 表情只认 6 个全称：平常 / 开心 / 难过 / 生气 / 惊讶 / 害羞。缩写、近义、多字、少字、英文（如 开、高兴、非常开心、happy）一律判非法——因为游戏解析器会把不认识的表情静默回退成「平常」且不报错，只能靠你拦截
+- 标点必须全中文：冒号「：」、括号「（）」、箭头「→」、隐藏问号「？？？」。出现英文 : ( ) -> ??? 一律判非法
+- 唯一宽松项：箭头和效果括号前后的空格可有可无，不要因空格报错
+
+【合法角色名】（逐字匹配，一个字都不能差）
+范同 / 哲函 / 陆景 / 沈颜 / 芹淄 / 舟晓 / 王宜 / 英语老师 / 班主任 / 数学老师 / 语文老师 / 你 / 我 / 玩家
+（旁白、OS 只能用于「旁白：」「OS：」行，不能当说话角色写进效果）
+
+【合法表情】（只有 6 个全称）
+平常 / 开心 / 难过 / 生气 / 惊讶 / 害羞
+表情括号里只有一种特殊写法：「？？？」= 隐藏名字，必须写成 角色名（？？？）：台词；单独写「？？？：台词」是非法行
+
+【逐行正则校验表】（空行、以#开头的注释行 → 跳过不检查）
+效果子正则 E：
+  E1 = （角色名：好感度[+-]\\d+）    如（范同：好感度+5）
+  E2 = （自我值：[+-]\\d+）          如（自我值：+2）
+  E = (?:E1|E2)
+
+一、场景行    正则：^场景：[^（\\s]+(?:\\s*E)*$
+   - 场景名不能含空格、不能含中文括号；效果 0~n 个必须符合 E
+   - E 里的「角色名」必须来自合法角色名表
+二、背景行    正则：^背景：.+$
+   - 合法指令，不许报错；不能带效果
+三、下一场    正则：^下一场：\\S+$
+四、选择      正则：^选择：\\s*$
+   - 选项块标记，必须单独一行，后面不能跟别的内容
+五、如果/否则  正则：^如果（.+）：\\S+$    正则：^否则：\\S+$
+六、旁白/OS    正则：^旁白：.+$    正则：^(OS|os)：.+$
+七、角色对话行  正则：^(角色名)（(表情|？？？)）：.+$   或   ^(角色名)：.+$
+   - 「角色名」必须精确等于合法角色名表之一
+   - 「表情」必须精确等于 6 个合法表情之一，或「？？？」；其余一律非法
+八、选项行    正则：^-.*?\\s*→\\s*[^\\s（]+(?:\\s*E)*\\s*$
+   - 必须放在「选择：」下面；以 - 开头；箭头必须「→」
+   - 跳转目标不能含空格、不能含括号；效果必须和选项同一行
+九、效果位置  效果只认两种位置：场景行（进入生效）/ 选项行（选中生效）
+   - 独立成行、写在台词里、拆到下一行 → 非法
+
+【检查流程】
+1. 每行先套【正则表】，不匹配 → 报错
+2. 匹配后，再对捕获组做白名单校验（合法角色名表 / 合法表情表）
+3. 一行多个问题，一次性列全
+
+【输出格式】
+问题 N：文件 剧本.txt 第 X 行
+原行：xxxxx
+问题：违反 v3 语法 —— 未通过哪个正则 / 白名单哪一组 / 具体原因
+修正：xxxxx
+
+全部通过时输出：
+✅ 剧本语法检查通过：共 N 行，全部符合 v3 规范（严格模式·正则校验）。
+
+【底线】
+- 严格但不误杀：背景行合法、空格有无合法、场景行带效果合法，不许报错
+- 表情缩写/近义（开、高兴、愉快、非常开心、happy 等）必须报错
+- 英文标点（: ( ) -> ???）必须报错
+- 不得改写剧情内容、角色名、场景名、数值`;
+
+function PromptTutorial() {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(THE_PROMPT);
+    } catch {
+      /* 忽略剪贴板错误 */
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+  return (
+    <>
+      <Section id="p-copy" icon="📋" title="语法检查提示词 v3.1（严格版 · 正则校验）—— 复制给 AI 用">
+        <p>下面这段<b>自带复制按钮</b>，点「📋 复制」即可一键复制整段提示词给 AI。它会用<b>正则</b>逐行校验剧本。<b>表情只认 6 个全称，缩写一律报错</b>（游戏对错表情会静默回退成「平常」，只能靠它拦）。</p>
+        <div style={{ display: 'flex', justifyContent: 'center', margin: '12px 0' }}>
+          <button onClick={copy} style={copied ? { ...btn, background: 'rgba(74,222,128,0.4)', color: 'rgba(0,0,0,0.75)' } : btn}>
+            {copied ? '✅ 已复制！' : '📋 复制整段提示词'}
+          </button>
+        </div>
+        <CodeBlock>{THE_PROMPT}</CodeBlock>
+      </Section>
+    </>
+  );
+}
 
 function OwnerTutorial() {
   return (
@@ -399,6 +583,7 @@ function OwnerTutorial() {
           <li><b>⚙️ 游戏引擎</b> —— 让它能跑、能存档读档。在 src/engine、src/store 等，<b>不用碰</b>。</li>
         </ul>
         <p>你只需要管「剧情 txt」和「画面皮肤」，剩下交给引擎和 AI。</p>
+        <p><b>本项目已经加好的角色：</b>范同、哲函、陆景、沈颜、芹淄、舟晓、王宜、英语老师、班主任、数学老师、语文老师，以及「你」（玩家）。全部用中文名直接写在剧本里就行。</p>
       </Section>
 
       <Section id="o-run" icon="🚀" title="怎么启动游戏">
@@ -425,7 +610,7 @@ function OwnerTutorial() {
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '2px 0' }}>
           <span style={{ color: '#b91c1c', fontWeight: 700, fontSize: 14, flexShrink: 0 }}>✗</span>
-          <span><b style={{ color: 'rgba(0,0,0,0.55)' }}>src/engine/ · src/store/ · src/components/ · src/types/</b><span style={{ color: 'rgba(0,0,0,0.55)' }}>　引擎，让 AI 帮你维护，别手动改</span></span>
+          <span><b style={{ color: 'rgba(0,0,0,0.55)' }}>src/engine/ · src/store/ · src/components/ · src/types/ · src/utils/</b><span style={{ color: 'rgba(0,0,0,0.55)' }}>　引擎，让 AI 帮你维护，别手动改</span></span>
         </div>
       </Section>
 
@@ -437,6 +622,7 @@ function OwnerTutorial() {
    ↓ 注册进游戏
 在游戏里播放`}</CodeBlock>
         <p><b>关键好处：</b>不需要为每个剧本建加载文件。凡是丢进 <b>src/data/scripts/</b> 的 .txt，游戏启动时自动全部读取。</p>
+        <p><b>严格翻译器：</b>scriptParser.ts 只认标准中文写法，写错不会自动纠正（详见「严格语法」）。</p>
       </Section>
 
       <Section id="o-format" icon="📄" title="剧本格式全解（全中文）">
@@ -444,26 +630,105 @@ function OwnerTutorial() {
         <CodeBlock>{`场景：第一天_早晨_范同
 背景：教室
 旁白：范同冲你招手。
-内心：比想象中热闹。
-范同(开心)：{player}，你来啦！
+OS：比想象中热闹。
+范同（开心）：{player}，你来啦！
+你：我笑了笑，坐到他旁边。
 选择：
-- 坐到他旁边 → 第一天_早晨_范同_热情 [好感度:范同:5]
-- 先找个角落坐下 → 第一天_早晨_范同_平淡 [自我值:2]
+- 坐到他旁边 → 第一天_早晨_范同_热情（范同：好感度+5）
+- 先找个角落坐下 → 第一天_早晨_范同_平淡（自我值：+2）
 下一场：第一天_早晨_陆景`}</CodeBlock>
         <p><b>每一条语法的说明：</b></p>
         <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
-          <li><b>场景：第几天_名字</b>：场景开始标记。强烈建议带「第几天_」前缀，避免重名。</li>
+          <li><b>场景：第几天_名字</b>：场景开始标记。强烈建议带「第几天_」前缀，避免重名。可以带<b>进入效果</b>（进入该场景自动生效）：<b>场景：第一天_教室（范同：好感度+5）</b>（效果括号直接跟在场景名后即可，<b>加不加空格都行</b>）。</li>
           <li><b>背景：中文名</b>：切换背景（要在 config.ts 的 BACKGROUNDS_CONFIG 里登记才有图）。</li>
           <li><b>旁白：文字</b>：旁白台词。</li>
-          <li><b>内心：文字</b>：主角内心独白（斜体显示）。</li>
-          <li><b>角色名(中文表情)：文字</b>：角色说话。表情用中文：平常/开心/难过/生气/惊讶/害羞。</li>
+          <li><b>OS：文字</b>：主角内心独白（斜体显示）。</li>
+          <li><b>角色名（中文表情）：文字</b>：角色说话。表情用中文：平常/开心/难过/生气/惊讶/害羞。</li>
+          <li><b>你：文字</b>：玩家（主角）说话，对话框显示玩家输入的名字。写「我」「玩家」也行。</li>
+          <li><b>角色名（？？？）：文字</b>：角色说话但对话框显示「？？？」（隐藏名字，好感度仍算该角色）。</li>
           <li><b>下一场：场景名</b>：这个场景放完后自动跳去哪（<b>没有选项时</b>才用到）。</li>
-          <li><b>选择：</b>：选项块开始。下面每行「- …」是一个选项。</li>
-          <li><b>- 文字 → 场景名 [好感度:角色名:数值] [自我值:数值]</b>：一个选项。箭头右边是跳转目标，中括号是数值效果（可选）。</li>
+          <li><b>选择：</b>：选项块开始（<b>这一行不能省</b>，少了它下面所有选项都不会被识别）。下面每行「- …」是一个选项。</li>
+          <li><b>- 文字 → 场景名（角色名：好感度±数值）（自我值：±数值）</b>：一个选项。箭头右边是跳转目标，圆括号是数值效果（可选）。</li>
+          <li><b>如果（条件）：场景名 / 否则：场景名</b>：条件分支（见专门章节）。</li>
           <li><b>{'{player}'}</b>：占位符，运行时替换成玩家名字。</li>
           <li><b># 开头的行</b>：注释，游戏会忽略，用来写说明。</li>
         </ul>
         <p><b>注意：</b>一个场景里要么写「选择：+选项」，要么写「下一场：」。两个都写的话，以选项为准（有选项时游戏会停在选项处等玩家选）。</p>
+      </Section>
+
+      <Section id="o-syntax" icon="📐" title="严格语法一览（只认标准写法）">
+        <p>scriptParser.ts <b>只认标准中文写法</b>，写错不会自动纠正：</p>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li>💬 <b>冒号</b>：只用中文「：」。</li>
+          <li>💬 <b>括号</b>：只用中文「（）」（角色表情、如果条件都用）。</li>
+          <li>💬 <b>箭头</b>：只用「→」（选项跳转、如果跳转）。</li>
+          <li>💬 <b>选项开头</b>：只用「-」。</li>
+          <li>💬 <b>场景前缀</b>：只用「场景：」。</li>
+          <li>💬 <b>内心</b>：只写「OS：」。</li>
+          <li>💬 <b>表情</b>：只认 平常/开心/难过/生气/惊讶/害羞。</li>
+          <li>💬 <b>好感度效果</b>：只用「（角色名：好感度±数值）」，如（范同：好感度+5）。</li>
+          <li>💬 <b>自我值效果</b>：只用「（自我值：±数值）」，如（自我值：+2）。</li>
+          <li>💬 <b>效果位置</b>：效果只能写在<b>场景行</b>（进入自动生效）或<b>选项行</b>（选中生效）；独立成行、写在台词里、拆到下一行都不生效。效果括号前的<b>空格可有可无</b>。</li>
+          <li>💬 <b>隐藏名字</b>：只写「？？？」。</li>
+          <li>💬 <b>旧格式</b>：「==== 场景ID ====」「scene」都不认，只用「场景：」。</li>
+        </ul>
+        <p><b>一句话：</b>全部用中文标点，照模板写就不会出错。</p>
+      </Section>
+
+      <Section id="o-if" icon="🔀" title="如果（多）否则 条件分支">
+        <p>想让剧情在场景结束时<b>根据条件分流</b>，就在场景最后写多行「如果」，最后可以加一行「否则」：</p>
+        <CodeBlock>{`场景：第一天_放学
+旁白：放学铃响了。
+如果（范同：好感度>5）：第一天_放学_和范同走
+如果（自我值>30）：第一天_放学_一个人走
+否则：第一天_放学_普通`}</CodeBlock>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li><b>如果（条件）：场景名</b> —— 从上往下<b>挨个判断，第一个满足的生效</b>（没有 fallthrough）。</li>
+          <li><b>否则：场景名</b> —— 所有条件都不满足时跳这里，<b>可写可不写</b>。不写且都不满足时，若还有「下一场」就用「下一场」。</li>
+          <li><b>支持的条件写法：</b></li>
+        </ul>
+        <CodeBlock>{`范同：好感度>5       范同好感度大于 5
+英语老师：好感度>=10   英语老师好感度大于等于 10（会联动班主任）
+自我值>30           自我值大于 30
+自我值<=20          自我值小于等于 20
+flag：已帮助范同       剧情标记为真（目前由引擎预留）`}</CodeBlock>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li>比较符支持：&gt; 大于、&gt;= 大于等于、&lt; 小于、&lt;= 小于等于、== 等于、!= 不等于。</li>
+          <li>「如果」的括号里写「角色名：好感度」时，角色名用中文；「你」没有好感度，所以不要拿「你」做条件。</li>
+        </ul>
+      </Section>
+
+      <Section id="o-hidden" icon="🕵️" title="？？？隐藏名字语法">
+        <p>角色名后面的括号里写 <b>？？？</b>（只认中文），这一句的<b>名字就不显示</b>：</p>
+        <CodeBlock>{`神秘人（？？？）：你不会想知道我是谁。
+王宜（？？？）：帮帮我……（其实是王宜在说话，但名字显示？？？）`}</CodeBlock>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li>底层实现：DialogLine 加了一个 <b>displayName</b> 字段。写「？？？」时 displayName = '？？？'，对话框优先显示 displayName。</li>
+          <li><b>角色身份不变</b>：好感度、立绘、剧情判断都还是按真正的角色算。</li>
+          <li>适合写：神秘电话、匿名纸条、隔着墙的声音、没露脸的人。</li>
+        </ul>
+      </Section>
+
+      <Section id="o-player" icon="🙋" title="“你”玩家角色">
+        <p>剧本里写 <b>你：</b>（或 <b>我：</b>、<b>玩家：</b>），就是让玩家（主角）说话：</p>
+        <CodeBlock>{`你：我决定了，帮帮他。
+我：今天也是元气满满的一天！`}</CodeBlock>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li>解析时统一映射到角色 <b>player</b>，对话框显示<b>玩家输入的名字</b>。</li>
+          <li>玩家<b>没有好感度</b>：任何「（你：好感度+数值）」都会在引擎里被忽略（changeAffinity 直接 return）。</li>
+          <li>玩家没有立绘，App.tsx 已把 player 排除在立绘显示之外。</li>
+          <li>配置文件里 player 的 name 是「你」，颜色白色。</li>
+        </ul>
+      </Section>
+
+      <Section id="o-sync" icon="🔗" title="英语老师/班主任好感度同步">
+        <p><b>英语老师（englishTeacher）和班主任（headTeacher）的好感度是同步的</b>：</p>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li>在 GameEngine.changeAffinity 里，只要目标是这两个之一，另一个也会加同样的数值。</li>
+          <li>原因：剧情设定英语老师就是班主任（同一个人），所以好感共用一个。</li>
+          <li>写剧本时给任意一个加好感即可，另一个自动同步。<b>不要两个人各写一份</b>，会加两次。</li>
+          <li>同步是<b>按每次操作的增量</b>同步的（不是复制最终值），所以上限限制对两者独立生效。</li>
+        </ul>
       </Section>
 
       <Section id="o-add" icon="➕" title="怎么加新剧情（手动，由你掌控）">
@@ -475,6 +740,7 @@ function OwnerTutorial() {
           <li>想让它接在第一天后面：把 <b>第一天_完</b> 场景的「下一场：」改成新场景的名字（比如 第二天_早晨_开始）。</li>
         </ol>
         <p><b>检查点：</b>新 txt 里的「场景：」名字不能和已有剧本重复，否则会互相覆盖。文件名随便起，不影响内容。</p>
+        <p>💡 <b>建议：</b>加进文件夹前，对照「严格语法」检查一遍剧本标点，全用中文冒号、括号、箭头。</p>
       </Section>
 
       <Section id="o-chars" icon="🧑‍🤝‍🧑" title="角色设置 config.ts">
@@ -489,6 +755,7 @@ function OwnerTutorial() {
   newRole: { name: '新角色', color: '#000000' },
 };`}</CodeBlock>
         <p>加新角色后，还要在 <b>src/types/game.ts</b> 的 CharacterId 里加一行（让 AI 帮你加）。<b>翻译器会自动认识这个角色的中文名</b>，所以剧本里直接用中文名写就行。</p>
+        <p>已有角色：范同、哲函、陆景、沈颜、芹淄、舟晓、王宜、英语老师、班主任、数学老师、语文老师、你（player）。</p>
       </Section>
 
       <Section id="o-bg" icon="🖼️" title="背景图设置">
@@ -508,6 +775,7 @@ function OwnerTutorial() {
           <li>打开 <b>src/config.ts</b> 的 <b>SPRITES_CONFIG</b>，取消注释并按格式登记。</li>
         </ol>
         <p>表情可选：normal / happy / sad / angry / surprised / shy（剧本里写中文，引擎会自动对应）。缺某张图时，游戏用占位灰块顶替，不影响玩。</p>
+        <p>玩家「你」没有立绘（主角默认不显示立绘）。</p>
       </Section>
 
       <Section id="o-other" icon="⚙️" title="其他设置">
@@ -606,8 +874,13 @@ git push`}</CodeBlock>
           <li><b>打开是空白 / 报错？</b>确认 `npm run dev` 还在运行，浏览器地址是 http://localhost:5173。</li>
           <li><b>改了 txt 没反应？</b>保存文件后，刷新浏览器。确认 txt 确实在 src/data/scripts/ 里、扩展名是 .txt、编码是 UTF-8。</li>
           <li><b>角色名显示不出来？</b>剧本里角色名和 config.ts 的 name 不一致，或没在 CharacterId 里登记。</li>
+          <li><b>「你」说的话没显示名字？</b>正常的——「你」显示的是玩家输入的名字；如果是纯空白，检查标题画面有没有输入名字。</li>
+          <li><b>「？？？」没生效？</b>确认写的是「角色名（？？？）：台词」且括号在名字后面。写成了「角色名：？？？台词」就不算。</li>
+          <li><b>如果/否则不跳转？</b>确认「如果（条件）：场景名」的括号、冒号、场景名都对；条件写法参考「如果（多）否则」章节。</li>
           <li><b>玩到「第一天完」卡住了？</b>是「第一天_完」的「下一场：」指向的场景还不存在。把它改成存在的场景名，或新写一个对应 txt。</li>
-          <li><b>某句台词没显示？</b>大概率是那行的冒号写错了（要用「：」或「:」）。</li>
+          <li><b>某句台词没显示？</b>大概率是那行的冒号写错了（只认中文「：」）。</li>
+          <li><b>英语老师和班主任好感对不上？</b>她俩是同步的，给一个加另一个也会加；如果对不上，多半是剧本里给两人各写了一份效果（重复加了）。</li>
+          <li><b>好感度效果没生效？</b>效果只能写在<b>场景行</b>（进入自动生效）或<b>选项行</b>（选中生效）。独立成一行会被忽略，写在台词里会变成正文显示。效果括号前<b>加不加空格都行</b>。</li>
         </ul>
       </Section>
 
@@ -621,236 +894,11 @@ git push`}</CodeBlock>
 }
 
 // ============================================================
-// 🔍 语法检测器组件
+// 🔊（语法检测器已移除，改用严格语法）
 // ============================================================
 
-// ---------- 高亮辅助：转义 HTML，防止剧本里的 < > & 破坏渲染 ----------
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-// 把剧本文本逐行渲染成 HTML：每一行一个 <div>，有问题的行整行铺高亮色块（错误=红 / 警告=橙）。
-// 空行用 <br> 占位，保证「一行 = 一个 div」，读回文本时行号不丢。
-function buildLinesHtml(text: string, highlightMap: Map<number, 'error' | 'warn'>): string {
-  if (!text) {
-    return '<div style="color:rgba(226,232,240,0.4)">把你的剧本贴在这里……</div>';
-  }
-  const lines = text.split('\n');
-  return lines
-    .map((line, i) => {
-      const type = highlightMap.get(i + 1);
-      const escaped = escapeHtml(line) || '<br>'; // 空行也要占一行高度
-      if (type) {
-        const bg = type === 'error' ? 'rgba(239,68,68,0.40)' : 'rgba(245,158,11,0.40)';
-        const bar = type === 'error' ? 'rgba(248,113,113,0.95)' : 'rgba(252,211,77,0.95)';
-        return `<div style="white-space:pre;background:${bg};border-left:3px solid ${bar};padding-left:4px;box-sizing:border-box;">${escaped}</div>`;
-      }
-      return `<div style="white-space:pre;">${escaped}</div>`;
-    })
-    .join('');
-}
-
-// 把 contenteditable 里的每一行 div 读回成纯文本（用 \n 连接）
-function readLines(el: HTMLElement): string {
-  const divs = Array.from(el.children) as HTMLElement[];
-  if (divs.length === 0) return el.textContent ?? '';
-  return divs.map(d => d.textContent ?? '').join('\n');
-}
-
-// ---------- 高亮编辑器（contenteditable 单元素方案）----------
-// 光标、文字、高亮都在同一个可编辑元素上，从根上杜绝
-// 「textarea + 覆盖层两层行高对不齐」导致的光标错位。
-// 关键设计：输入过程 React 完全不重建 DOM（保护光标与中文输入法），
-// 只在「检测语法 / 清空」时由父组件给新的 renderHtml 触发重建，并加上高亮。
-export interface HighlightedScriptEditorHandle {
-  getText: () => string;
-}
-
-interface HighlightedScriptEditorProps {
-  /** 要显示的内容（含高亮）的 HTML，由父组件在检测/清空/挂载时计算好传入 */
-  renderHtml: string;
-  /** 输入时回调（父组件可用来记录“有没有内容”） */
-  onTextChange?: (text: string) => void;
-}
-
-const HighlightedScriptEditor = forwardRef<HighlightedScriptEditorHandle, HighlightedScriptEditorProps>(
-  function HighlightedScriptEditor({ renderHtml, onTextChange }, ref) {
-    const rootRef = useRef<HTMLDivElement>(null);
-    const composingRef = useRef(false);
-
-    useImperativeHandle(ref, () => ({
-      getText: () => (rootRef.current ? readLines(rootRef.current) : ''),
-    }));
-
-    // 只在 renderHtml 变化时重建（检测 / 清空 / 首次挂载）。输入过程不触发 → 光标、输入法都正常。
-    useEffect(() => {
-      const el = rootRef.current;
-      if (!el) return;
-      el.innerHTML = renderHtml || '<div style="color:rgba(226,232,240,0.4)">把你的剧本贴在这里……</div>';
-    }, [renderHtml]);
-
-    const syncText = () => {
-      if (composingRef.current) return; // 中文输入法合成期间不同步，避免把中间状态写出去
-      const el = rootRef.current;
-      if (!el) return;
-      onTextChange?.(readLines(el));
-    };
-
-    return (
-      <div
-        ref={rootRef}
-        contentEditable
-        suppressContentEditableWarning
-        spellCheck={false}
-        role="textbox"
-        aria-multiline="true"
-        onInput={syncText}
-        onCompositionStart={() => { composingRef.current = true; }}
-        onCompositionEnd={() => { composingRef.current = false; syncText(); }}
-        onKeyDown={(e) => {
-          // 统一回车行为：始终产生新行（避免不同浏览器插入 <br> 破坏行结构）
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            document.execCommand('insertLineBreak');
-            syncText();
-          }
-        }}
-        style={{
-          background: 'rgba(15,23,42,0.88)',
-          color: '#e2e8f0',
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-          fontSize: 12,
-          lineHeight: 1.8,
-          borderRadius: 12,
-          padding: '14px 16px',
-          border: '1px solid rgba(255,255,255,0.15)',
-          outline: 'none',
-          minHeight: 200,
-          maxHeight: 440,
-          overflowY: 'auto',
-          whiteSpace: 'pre-wrap',
-          cursor: 'text',
-          textAlign: 'left',
-        }}
-      />
-    );
-  },
-);
-
-function ScriptValidator() {
-  const [input, setInput] = useState('');
-  const [renderHtml, setRenderHtml] = useState('');
-  const [result, setResult] = useState<{ issues: ValidationIssue[]; fixedText: string } | null>(null);
-  const editorRef = useRef<HighlightedScriptEditorHandle>(null);
-
-  // 从检测结果构建「行号 → 等级」映射（同一行既有错误又有警告时，按错误显示）
-  const buildHighlightMap = (issues: ValidationIssue[]): Map<number, 'error' | 'warn'> => {
-    const map = new Map<number, 'error' | 'warn'>();
-    for (const issue of issues) {
-      const existing = map.get(issue.line);
-      if (!existing || (existing === 'warn' && issue.type === 'error')) {
-        map.set(issue.line, issue.type);
-      }
-    }
-    return map;
-  };
-
-  const handleCheck = useCallback(() => {
-    // 优先从编辑器 DOM 读取最新文本（比 state 更准）
-    const text = editorRef.current?.getText() ?? input;
-    if (!text.trim()) {
-      setInput('');
-      setResult(null);
-      setRenderHtml('');
-      return;
-    }
-    setInput(text);
-    const res = validateScript(text);
-    setResult(res);
-    // 用带高亮的 HTML 重建编辑器（此时才重建，输入过程中不重建 → 光标不跳动）
-    setRenderHtml(buildLinesHtml(text, buildHighlightMap(res.issues)));
-  }, [input]);
-
-  const handleClear = useCallback(() => {
-    setInput('');
-    setResult(null);
-    setRenderHtml('');
-  }, []);
-
-  return (
-    <>
-      <Section id="v-intro" icon="🔍" title="把你的剧本贴进来，检测语法问题">
-        <p>把写好的剧本粘贴到下面，点「检测语法」就能查出问题。</p>
-        <p>照着问题描述和💡建议，自己手动改，改完再测，直到全绿。</p>
-      </Section>
-
-      <div style={{ ...glass, padding: '20px 24px' }}>
-        <HighlightedScriptEditor
-          ref={editorRef}
-          renderHtml={renderHtml}
-          onTextChange={setInput}
-        />
-        <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-          <motion.button style={primaryBtn} onClick={handleCheck} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-            🔍 检测语法
-          </motion.button>
-          <motion.button style={btn} onClick={handleClear} whileTap={{ scale: 0.95 }}>
-            🗑️ 清空
-          </motion.button>
-        </div>
-      </div>
-
-      {result && (
-        <div style={{ ...glass, padding: '20px 24px' }}>
-          <h3 style={h3}>
-            <span style={{ fontSize: 20 }}>📋</span>
-            检测结果：
-            {result.issues.length === 0 ? (
-              <span style={{ color: '#16a34a', fontSize: 15, fontWeight: 600 }}>✅ 没有发现问题，完美！</span>
-            ) : (
-              <span style={{ color: '#dc2626', fontSize: 15, fontWeight: 600 }}>{result.issues.length} 个问题</span>
-            )}
-          </h3>
-
-          {result.issues.length > 0 && (
-            <div style={{ marginTop: 8 }}>
-              {result.issues.map((issue, i) => (
-                <div key={i} style={issueBox(issue.type)}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{
-                      background: issue.type === 'error' ? 'rgba(239,68,68,0.25)' : 'rgba(245,158,11,0.25)',
-                      color: issue.type === 'error' ? '#fca5a5' : '#fcd34d',
-                      fontSize: 11,
-                      fontWeight: 700,
-                      padding: '2px 8px',
-                      borderRadius: 6,
-                      flexShrink: 0,
-                    }}>
-                      {issue.type === 'error' ? '🔴 错误' : '🟡 警告'}
-                    </span>
-                    <span style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12, flexShrink: 0 }}>第 {issue.line} 行</span>
-                  </div>
-                  <div style={{ color: 'rgba(0,0,0,0.75)', fontSize: 13.5, marginTop: 4 }}>{issue.message}</div>
-                  <div style={{ color: 'rgba(0,0,0,0.55)', fontSize: 12.5, marginTop: 2 }}>💡 {issue.suggestion}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {!result && input.trim() && (
-        <div style={{ ...glass, padding: '16px 20px', textAlign: 'center' }}>
-          <div style={{ color: 'rgba(0,0,0,0.5)', fontSize: 14 }}>👆 点「检测语法」开始检查</div>
-        </div>
-      )}
-    </>
-  );
-}
-
-// ---------- 主组件 ----------
 export default function DeveloperMode({ onBack }: DeveloperModeProps) {
-  const [tab, setTab] = useState<'contrib' | 'owner' | 'validator'>('contrib');
+  const [tab, setTab] = useState<'contrib' | 'owner' | 'prompt'>('contrib');
 
   return (
     <div style={screen}>
@@ -875,11 +923,11 @@ export default function DeveloperMode({ onBack }: DeveloperModeProps) {
             🛠️ 原开发者
           </motion.button>
           <motion.button
-            style={tab === 'validator' ? tabActive : btn}
-            onClick={() => setTab('validator')}
+            style={tab === 'prompt' ? tabActive : btn}
+            onClick={() => setTab('prompt')}
             whileTap={{ scale: 0.96 }}
           >
-            🔍 语法检测器
+            📋 语法检查提示词
           </motion.button>
         </div>
         <div style={{ marginLeft: 'auto' }}>
@@ -892,14 +940,8 @@ export default function DeveloperMode({ onBack }: DeveloperModeProps) {
       {/* 内容区 */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '4px 20px 24px', zIndex: 10 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 880, margin: '0 auto' }}>
-          {tab === 'validator' ? (
-            <ScriptValidator />
-          ) : (
-            <>
-              <TableOfContents items={tab === 'contrib' ? CONTRIB_TOC : OWNER_TOC} />
-              {tab === 'contrib' ? <ContribTutorial /> : <OwnerTutorial />}
-            </>
-          )}
+          <TableOfContents items={tab === 'contrib' ? CONTRIB_TOC : tab === 'owner' ? OWNER_TOC : PROMPT_TOC} />
+          {tab === 'contrib' ? <ContribTutorial /> : tab === 'owner' ? <OwnerTutorial /> : <PromptTutorial />}
         </div>
       </div>
     </div>

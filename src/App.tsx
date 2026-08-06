@@ -57,7 +57,7 @@ export default function App() {
   const backgroundUrl = currentBackground ? BACKGROUNDS_CONFIG[currentBackground] : undefined;
 
   // 从 config 读取当前角色的立绘图 URL
-  const spriteUrl = currentLine && currentLine.character !== 'narrator' && currentLine.character !== 'inner'
+  const spriteUrl = currentLine && currentLine.character !== 'narrator' && currentLine.character !== 'inner' && currentLine.character !== 'player'
     ? SPRITES_CONFIG[currentLine.character]?.[currentLine.expression ?? 'normal']
     : undefined;
 
@@ -169,7 +169,7 @@ export default function App() {
       <Background src={backgroundUrl} />
 
       {/* 角色立绘（图片从 config.ts 的 SPRITES_CONFIG 配置，没图就显示占位灰块）*/}
-      {currentLine && currentLine.character !== 'narrator' && currentLine.character !== 'inner' && (
+      {currentLine && currentLine.character !== 'narrator' && currentLine.character !== 'inner' && currentLine.character !== 'player' && (
         <CharacterSprite src={spriteUrl} expression={currentLine.expression} position="center" visible={true} />
       )}
 
@@ -235,6 +235,7 @@ export default function App() {
           characterId={currentLine.character}
           text={replacePlayerName(currentLine.text)}
           playerName={gameState?.playerName ?? ''}
+          displayName={currentLine.displayName}
           onAdvance={advance}
           isWaitingChoice={
             currentScene
