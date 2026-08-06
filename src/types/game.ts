@@ -48,6 +48,15 @@ export interface Character {
 // 立绘表情
 export type Expression = 'normal' | 'happy' | 'sad' | 'angry' | 'surprised' | 'shy';
 
+// 小游戏调用配置（剧本里（小游戏：名字：目标积分：扣分数：速度：下一场）生成）
+export interface MinigameCall {
+  name: string;        // 小游戏名字（对应 src/data/scripts/ 里的小游戏文件第一行）
+  targetScore: number; // 目标积分，积分达到即结束本轮
+  penalty: number;     // 没按中扣的分（0=不扣分）
+  speed: number;       // 音符移动速度（px/秒），越大越快（调用行第4个数字）
+  nextScene?: string;  // 达标后跳回剧本的场景（调用行第5段；不填则用谱面文件里的「下一场：」兜底）
+}
+
 // 单条对话
 export interface DialogLine {
   character: CharacterId;
@@ -55,6 +64,8 @@ export interface DialogLine {
   expression?: Expression;
   background?: string; // 背景图文件名，不填则沿用上一个
   displayName?: string; // 如果填了，对话框显示这个名字而不是角色真名（用于 ??? 语法）
+  minigame?: MinigameCall;      // ⭐ 小游戏触发行（text 为空，不显示对话，推进到该行进入小游戏）
+  lineEffects?: ChoiceEffect[]; // ⭐ 独立效果行（（自我值+1）等），推进到该行时自动生效、不显示对话框
 }
 
 // 选项
@@ -66,7 +77,7 @@ export interface Choice {
 
 // 选择的影响
 export interface ChoiceEffect {
-  type: 'affinity' | 'self'; // affinity=好感度 self=自我值
+  type: 'affinity' | 'self' | 'satiety' | 'hydration'; // affinity=好感度 self=自我值 satiety=饱食度 hydration=水合度
   target?: CharacterId;
   value: number; // 正负都可以
 }
@@ -90,6 +101,19 @@ export interface Scene {
   defaultNext?: string; // 如果（多）否则里的「否则」默认跳转
 }
 
+// ⭐ 小游戏进行中的实时进度（存进 GameState，存档/读档后从小游戏继续，不会跳过）
+export interface MinigameRuntime {
+  call: MinigameCall;               // 本轮小游戏的调用配置
+  started: boolean;                 // 是否真正开始过（首次进入=false→显示教程；玩过的存档=true→直接回游戏）
+  score: number;                    // 当前积分
+  noteYRatio: number;               // 音符位置比例：0=上方判定线，1=下方判定线（读档恢复用）
+  dir: 1 | -1;                      // 音符方向：1=向下（奔下方线），-1=向上（奔上方线）
+  mode?: 'bounce' | 'hold';         // ⭐ 音符形态：bounce=普通反弹音符（默认），hold=长按音符（存档兼容，缺省=bounce）
+  finished: boolean;                // 是否已达标（达标后等玩家点聊天框继续）
+  completed: boolean;               // 达标通知是否已发出（防重复）
+  resolvedNextScene?: string;       // 达标时记录实际出口场景（读档后恢复「▶ 点击继续」用）
+}
+
 // 游戏状态
 export interface GameState {
   playerName: string;
@@ -98,8 +122,11 @@ export interface GameState {
   currentLineIndex: number;
   affinity: Record<CharacterId, number>; // 各角色好感度
   selfValue: number; // 自我值，影响结局
+  satiety: number; // 饱食度，范围 -100 ~ 100
+  hydration: number; // 水合度，范围 -100 ~ 100
   flags: Record<string, boolean>; // 剧情开关，记录做过的选择
   unlockedEndings: string[]; // 已解锁的结局
+  minigame?: MinigameRuntime | null; // ⭐ 小游戏进行中进度（不在小游戏时为 null/undefined）
 }
 
 // 存档
@@ -108,4 +135,13 @@ export interface SaveData {
   savedAt: string;
   dayLabel: string;
   customName?: string; // 玩家自定义存档名
+}
+
+// ⭐ 小游戏谱面定义（由 src/data/scripts/ 里的小游戏文件解析生成）
+// 注意：速度 / 目标 / 扣分 / 出口 都由剧本调用行传入，谱面文件只管名字和标题
+//       （同一份谱面可以被多轮调用，轮次差异全部写在调用行里）
+export interface MinigameDef {
+  name: string;            // 小游戏名字（文件第一行：小游戏：xxx）
+  title: string;           // 显示标题（文件里：标题：xxx，默认用名字）
+  nextScene: string;       // 谱面兜底出口（最后一行：下一场：xxx）；调用行传了下一场时优先用调用行的
 }

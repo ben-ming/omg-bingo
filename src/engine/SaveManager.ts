@@ -14,11 +14,25 @@
 // ✅ 改存档槽数量 → 找到下方的 MAX_SLOTS 改数字即可。
 // ============================================================
 import type { GameState, SaveData } from '../types/game';
+import { GAME_CONFIG } from '../config';
 
 const MAX_SLOTS = 10;
 const SAVE_KEY_PREFIX = 'omg_bingo_save_';
 const AUTO_SAVE_KEY = 'omg_bingo_autosave';
 const ENCODE_KEY = 42;
+
+// 旧存档兼容：给缺失的字段补默认值（以后新增字段也在这里补）
+function normalizeState(state: GameState): GameState {
+  return {
+    ...state,
+    selfValue: state.selfValue ?? GAME_CONFIG.initialSelfValue,
+    satiety: state.satiety ?? GAME_CONFIG.initialSatiety,
+    hydration: state.hydration ?? GAME_CONFIG.initialHydration,
+    affinity: state.affinity ?? {},
+    flags: state.flags ?? {},
+    unlockedEndings: state.unlockedEndings ?? [],
+  };
+}
 
 function encodeData(data: string): string {
   const base64 = btoa(encodeURIComponent(data));
@@ -90,7 +104,9 @@ export const SaveManager = {
       if (!payloadStr) return null;
       const { data, checksum } = JSON.parse(payloadStr);
       if (generateChecksum(data) !== checksum) return null;
-      return JSON.parse(data) as SaveData;
+      const parsed = JSON.parse(data) as SaveData;
+      parsed.state = normalizeState(parsed.state);
+      return parsed;
     } catch { return null; }
   },
 
@@ -102,7 +118,9 @@ export const SaveManager = {
       if (!payloadStr) return null;
       const { data, checksum } = JSON.parse(payloadStr);
       if (generateChecksum(data) !== checksum) return null;
-      return JSON.parse(data) as SaveData;
+      const parsed = JSON.parse(data) as SaveData;
+      parsed.state = normalizeState(parsed.state);
+      return parsed;
     } catch { return null; }
   },
 
@@ -150,6 +168,7 @@ export const SaveManager = {
       const json = decodeURIComponent(atob(code.trim()));
       const save = JSON.parse(json) as SaveData;
       if (!save.state || !save.savedAt || !save.dayLabel) return null;
+      save.state = normalizeState(save.state);
       return save;
     } catch { return null; }
   },

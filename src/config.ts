@@ -46,7 +46,13 @@ export const GAME_CONFIG = {
   firstScene: '第一天_早晨_学校门口',
 
   // 自我值初始值（0-100之间）
-  initialSelfValue: 50,
+  initialSelfValue: 0,
+
+  // 饱食度初始值（-100~100之间，默认 100 = 吃得很饱）
+  initialSatiety: 100,
+
+  // 水合度初始值（-100~100之间，默认 100 = 水分充足）
+  initialHydration: 100,
 };
 
 
@@ -73,12 +79,17 @@ export const ENDINGS_CONFIG = {
 //     这里就要有「学校门口」这一行
 // ============================================================
 // 有图片后，按下面格式取消注释：
-// import morningSchool from './assets/backgrounds/morning_school.jpg?url';
-export const BACKGROUNDS_CONFIG: Record<string, string> = {
-  // '学校门口':    morningSchool,
-  // '教室':         教室图片变量名,
-  // '操场':         操场图片变量名,
-  // '傍晚校门口':   傍晚校门图片变量名,
+  import 学校门口 from './assets/backgrounds/学校门口.jpg?url';
+  import 教室门口 from './assets/backgrounds/教室门口.jpg?url';
+  import 人群 from './assets/backgrounds/人群.jpg?url';
+  import 家 from './assets/backgrounds/家.jpg?url'; 
+  import 军训场地 from './assets/backgrounds/军训场地.jpg?url'; 
+  export const BACKGROUNDS_CONFIG: Record<string, string> = {
+    '学校门口':学校门口,
+    '教室门口':教室门口,
+    '人群':人群,
+    '家':家,
+    '军训场地':军训场地,
 };
 // 还没有图片时，所有背景都显示默认蓝色渐变，不会报错
 
@@ -96,7 +107,7 @@ export const BACKGROUNDS_CONFIG: Record<string, string> = {
 export const SPRITES_CONFIG: Record<string, Record<string, string>> = {
   // 目前没有立绘，等你放好图片再来解注释
   // fanTong: {
-  //   normal:  '/src/assets/characters/fanTong_normal.png',
-  //   happy:   '/src/assets/characters/fanTong_happy.png',
-  // },
+  //   normal:  '/src/assets/characters/范同_平淡.png',
+  //   happy:   '/src/assets/characters/范同_开心.png',
+  // }
 };

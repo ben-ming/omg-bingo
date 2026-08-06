@@ -11,7 +11,7 @@
 //   OS：这里是心里话。          ← 内心独白
 //   范同（开心）：你来啦！      ← 角色说话（中文名 + 中文表情）
 //   选择：                     ← 选项开始
-//   - 选项文字 → 第一天_另一场景（范同：好感度+5）（自我值：+2）
+//   - 选项文字 → 第一天_另一场景（范同：好感度+5）（自我值+2）
 //   下一场：第一天_另一个场景    ← 没有选项时自动跳转
 //   如果（范同：好感度>5）：第一天_友好分支   ← 条件分支（多条件）
 //   如果（自我值>30）：第一天_高自我分支
@@ -26,7 +26,8 @@
 //   - 场景标记：一律「场景：」
 //   - 内心：一律「OS：」
 //   - 表情：只认 平常/开心/难过/生气/惊讶/害羞
-//   - 效果：一律「（角色名：好感度±N）」「（自我值：±N）」
+//   - 效果：一律「（角色名：好感度±N）」「（自我值±N）」「（饱食度±N）」「（水合度±N）」
+//   - 注意：自我值/饱食度/水合度效果不带冒号（（自我值+1）（饱食度+10））；冒号不能加，加了不生效
 //   - 空格：箭头、效果括号前后可加可不加（「→ 场景名（效果）」或「→场景名（效果）」都认）
 //   - 隐藏名字：括号里一律「？？？」（不认英文 ???）
 //
@@ -48,7 +49,7 @@ import type {
 import { CHARACTERS_CONFIG } from '../config';
 
 // ⭐ 场景入口效果：支持在场景行直接写属性增减
-//   场景：xxx（范同：好感度+5）（自我值：+2）
+//   场景：xxx（范同：好感度+5）（自我值+2）
 //   只要进入这个场景就自动生效（无需玩家选择）
 
 // 中文人名 → 角色ID（自动从 config.ts 生成，加新角色后这里也会自动认识）
@@ -91,7 +92,7 @@ export function parseScript(text: string): Scene[] {
 }
 
 // 解析场景行，提取「场景名」和「进入即生效的属性效果」
-// 格式：场景：场景名（角色名：好感度+5）（自我值：+2）
+// 格式：场景：场景名（角色名：好感度+5）（自我值+2）
 function parseSceneIdAndEffects(line: string): { id: string; entryEffects?: ChoiceEffect[] } {
   // ⭐ ID 在「（」处截止，后面的括号一律视为进入即生效的效果变化
   //   无论效果括号前有没有空格都适用：
@@ -107,10 +108,20 @@ function parseSceneIdAndEffects(line: string): { id: string; entryEffects?: Choi
     const target = NAME_TO_ID[m[1].trim()];
     if (target) effects.push({ type: 'affinity', target, value: parseInt(m[2]) });
   }
-  // 自我值效果：（自我值：±N）
-  const selfMatch = line.matchAll(/（自我值：([-+]?\d+)）/g);
+  // 自我值效果：（自我值±N）不带冒号；冒号不能加，加了不生效
+  const selfMatch = line.matchAll(/（自我值([-+]?\d+)）/g);
   for (const m of selfMatch) {
     effects.push({ type: 'self', value: parseInt(m[1]) });
+  }
+  // 饱食度效果：（饱食度±N）不带冒号；冒号不能加，加了不生效
+  const satietyMatch = line.matchAll(/（饱食度([-+]?\d+)）/g);
+  for (const m of satietyMatch) {
+    effects.push({ type: 'satiety', value: parseInt(m[1]) });
+  }
+  // 水合度效果：（水合度±N）不带冒号；冒号不能加，加了不生效
+  const hydrationMatch = line.matchAll(/（水合度([-+]?\d+)）/g);
+  for (const m of hydrationMatch) {
+    effects.push({ type: 'hydration', value: parseInt(m[1]) });
   }
 
   const entryEffects = effects.length > 0 ? effects : undefined;
@@ -150,6 +161,38 @@ function parseSceneBlock(
       continue;
     }
 
+    // ⭐ 小游戏调用行：「（小游戏：名字：目标积分：扣分数：速度：下一场）」单独成行
+    // 例：（小游戏：蹲起音游：20：2：300：第一天_军训_蹲起_第一轮结束）
+    //     → 进入小游戏，目标20分，没按中扣2分，音符速度300，达标后跳到指定场景
+    //     「速度」和「下一场」可省略（速度默认360；下一场省略则用谱面文件里的兜底）
+    if (line.startsWith('（小游戏：')) {
+      const mgMatch = line.match(/^（小游戏：\s*([^：]+?)\s*：\s*(\d+)\s*：\s*(\d+)(?:\s*：\s*(\d+))?(?:\s*：\s*([^：）]+))?\s*）$/);
+      if (mgMatch) {
+        dialogLines.push({
+          character: 'narrator',
+          text: '',
+          minigame: {
+            name: mgMatch[1].trim(),
+            targetScore: parseInt(mgMatch[2], 10),
+            penalty: parseInt(mgMatch[3], 10),
+            speed: mgMatch[4] ? parseInt(mgMatch[4], 10) : 360,
+            nextScene: mgMatch[5] ? mgMatch[5].trim() : undefined,
+          },
+        });
+        continue;
+      }
+    }
+
+    // ⭐ 独立效果行：「（自我值+1）（饱食度-30）」等单独成行
+    // 推进到这一行时自动应用效果，不显示对话框（由引擎处理）
+    if (line.startsWith('（') && line.endsWith('）') && !line.startsWith('（小游戏：')) {
+      const effects = parseEffectsFromText(line);
+      if (effects.length > 0) {
+        dialogLines.push({ character: 'narrator', text: '', lineEffects: effects });
+        continue;
+      }
+    }
+
     // ⭐ 如果（多）否则条件分支
     // 如果（条件）：场景名
     if (line.startsWith('如果（')) {
@@ -176,7 +219,7 @@ function parseSceneBlock(
       continue;
     }
 
-    // 选项行：「- 文字 → 场景名（角色名：好感度±N）（自我值：±N）」
+    // 选项行：「- 文字 → 场景名（角色名：好感度±N）（自我值±N）」
     // 严格：只支持 - 开头
     if (inChoiceBlock && line.startsWith('-')) {
       const choice = parseChoiceLine(line);
@@ -210,21 +253,30 @@ function parseSceneBlock(
 
     // 角色对话：「角色名（表情）：文字」或「角色名：文字」
     // 严格：一律用中文括号、中文冒号
-    // 特殊：角色名（？？？）：文字 → displayName 显示为 ？？？
-    const charMatch = line.match(/^([^（]+?)(?:（([^）]+)）)?：(.+)$/);
+    // 特殊：支持多个括号组合，如 范同（？？？）（开心）
+    //       - 括号里有「？？？」 → 显示名称为？？？
+    //       - 括号里是表情     → 设置为该表情（平常/开心/难过/生气/惊讶/害羞）
+    const charMatch = line.match(/^([^（]+?)((?:（[^）]+）)*)：(.+)$/);
     if (charMatch) {
       const name = charMatch[1].trim();
-      const exprCN = (charMatch[2] ?? '').trim();
       const characterId = NAME_TO_ID[name];
-      const expression = exprCN && exprCN !== '？？？'
-        ? (EXPRESSION_CN[exprCN] ?? 'normal')
-        : 'normal';
       const text = charMatch[3].trim();
       if (characterId) {
+        let expression: Expression = 'normal';
+        let displayName: string | undefined;
+        const brackets = charMatch[2] ? charMatch[2].matchAll(/（([^）]+)）/g) : [];
+        for (const b of brackets) {
+          const content = b[1].trim();
+          if (content === '？？？') {
+            displayName = '？？？';
+          } else if (EXPRESSION_CN[content]) {
+            expression = EXPRESSION_CN[content];
+          }
+        }
         const dialogLine: DialogLine = { character: characterId, text, expression };
-        // ??? 语法：括号里是？？？时，显示名称为？？？
-        if (exprCN === '？？？') {
-          dialogLine.displayName = '？？？';
+        // ??? 语法：括号里有？？？时，显示名称为？？？
+        if (displayName) {
+          dialogLine.displayName = displayName;
         }
         if (currentBackground) {
           dialogLine.background = currentBackground;
@@ -248,7 +300,7 @@ function parseSceneBlock(
 }
 
 // 解析单条选项行
-// 格式：- 选项文字 → 场景名（角色名：好感度±N）（自我值：±N）
+// 格式：- 选项文字 → 场景名（角色名：好感度±N）（自我值±N）
 function parseChoiceLine(line: string): Choice | null {
   // 去掉开头的 -
   const content = line.replace(/^-\s*/, '');
@@ -273,14 +325,48 @@ function parseChoiceLine(line: string): Choice | null {
     if (target) effects.push({ type: 'affinity', target, value: parseInt(m[2]) });
   }
 
-  // 解析自我值效果：只有一种格式 「（自我值：±N）」
-  const selfMatch = effectsPart.matchAll(/（自我值：([-+]?\d+)）/g);
+  // 解析自我值效果：只有一种格式 「（自我值±N）」不带冒号；冒号不能加，加了不生效
+  const selfMatch = effectsPart.matchAll(/（自我值([-+]?\d+)）/g);
   for (const m of selfMatch) {
     effects.push({ type: 'self', value: parseInt(m[1]) });
+  }
+
+  // 解析饱食度效果：格式 「（饱食度±N）」不带冒号；冒号不能加，加了不生效
+  const satietyMatch = effectsPart.matchAll(/（饱食度([-+]?\d+)）/g);
+  for (const m of satietyMatch) {
+    effects.push({ type: 'satiety', value: parseInt(m[1]) });
+  }
+
+  // 解析水合度效果：格式 「（水合度±N）」不带冒号；冒号不能加，加了不生效
+  const hydrationMatch = effectsPart.matchAll(/（水合度([-+]?\d+)）/g);
+  for (const m of hydrationMatch) {
+    effects.push({ type: 'hydration', value: parseInt(m[1]) });
   }
 
   const choice: Choice = { text, next };
   if (effects.length > 0) choice.effects = effects;
 
   return choice;
+}
+
+// 从任意文本里提取所有属性效果（好感度/自我值/饱食度/水合度）
+// 用于独立效果行：（自我值+1）（饱食度-30）（范同：好感度+5）等
+function parseEffectsFromText(text: string): ChoiceEffect[] {
+  const effects: ChoiceEffect[] = [];
+  // 好感度效果：（角色名：好感度±N）
+  const affinityMatches = text.matchAll(/（([^（）：\d]+?)：好感度([-+]?\d+)）/g);
+  for (const m of affinityMatches) {
+    const target = NAME_TO_ID[m[1].trim()];
+    if (target) effects.push({ type: 'affinity', target, value: parseInt(m[2], 10) });
+  }
+  // 自我值效果：（自我值±N）不带冒号
+  const selfMatch = text.matchAll(/（自我值([-+]?\d+)）/g);
+  for (const m of selfMatch) effects.push({ type: 'self', value: parseInt(m[1], 10) });
+  // 饱食度效果：（饱食度±N）不带冒号
+  const satietyMatch = text.matchAll(/（饱食度([-+]?\d+)）/g);
+  for (const m of satietyMatch) effects.push({ type: 'satiety', value: parseInt(m[1], 10) });
+  // 水合度效果：（水合度±N）不带冒号
+  const hydrationMatch = text.matchAll(/（水合度([-+]?\d+)）/g);
+  for (const m of hydrationMatch) effects.push({ type: 'hydration', value: parseInt(m[1], 10) });
+  return effects;
 }

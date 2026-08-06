@@ -17,7 +17,7 @@
 // ✅ 改数值逻辑/结局 → src/engine/GameEngine.ts
 // ============================================================
 import { useState, useCallback } from 'react';
-import type { GameState, Scene, Choice } from '../types/game';
+import type { GameState, Scene, Choice, MinigameCall, MinigameRuntime } from '../types/game';
 import { GameEngine, createInitialState } from '../engine/GameEngine';
 import { SaveManager } from '../engine/SaveManager';
 
@@ -30,7 +30,8 @@ export type GamePhase =
   | 'saving'       // 存档界面
   | 'loading'      // 读档界面
   | 'ending'       // 结局界面
-  | 'developer';   // 开发者板块
+  | 'developer'    // 开发者板块
+  | 'minigame';    // 小游戏进行中
 
 // 场景注册表，所有场景都在这里注册
 const sceneRegistry: Record<string, Scene> = {};
@@ -53,6 +54,7 @@ export function useGameStore() {
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [currentEnding, setCurrentEnding] = useState<string>('');
   const [saveMessage, setSaveMessage] = useState<string>('');
+  const [currentMinigame, setCurrentMinigame] = useState<MinigameCall | null>(null); // 当前小游戏配置
 
   // ✅⭐ 进入场景自动增减属性：
   // 把要进入的场景的入口效果（entryEffects）应用一次。
@@ -87,6 +89,9 @@ export function useGameStore() {
   }, [gameState, getCurrentScene]);
 
   // 点击推进对话
+  // ⭐ 支持两类特殊行：
+  //   - 独立效果行（（自我值+1）（饱食度-30）等）：应用效果后自动继续推进，不显示对话框
+  //   - 小游戏行（（小游戏：名字：目标：扣分））：停下并进入小游戏
   const advance = useCallback(() => {
     if (!gameState) return;
     const scene = getCurrentScene();
@@ -98,37 +103,79 @@ export function useGameStore() {
       return;
     }
 
-    const next = GameEngine.nextLine(gameState, scene);
+    let next = GameEngine.nextLine(gameState, scene);
 
     // ⭐ 场景切换时应用新场景的"入场自动增减属性"：
     // 只有当 currentSceneId 变化了（刚跳进一个新场景）才应用一次，
     // 这样同一个场景里的多次点击推进不会重复加减数值。
     const sceneSwitched = next.currentSceneId !== gameState.currentSceneId;
-    const nextWithEffects = sceneSwitched ? enterSceneWithEffects(next) : next;
+    next = sceneSwitched ? enterSceneWithEffects(next) : next;
+
+    // ⭐ 跳过「纯效果行」：应用效果并自动继续推进到下一行（不显示空白对话框）
+    // 小游戏行（（小游戏：…））和正常对话行是停靠点，不跳过
+    let guard = 0;
+    while (guard++ < 300) {
+      const cs = getScene(next.currentSceneId);
+      const cl = cs ? cs.lines[next.currentLineIndex] : undefined;
+      if (!cs || !cl) break;        // 行尾或场景缺失
+      if (cl.minigame) break;       // 小游戏触发行：停下进入小游戏
+      if (cl.text) break;           // 正常对话行：停下显示
+      if (cl.lineEffects && cl.lineEffects.length > 0) {
+        next = GameEngine.applyChoice(next, { text: '', next: '', effects: cl.lineEffects });
+      }
+      const advanced = GameEngine.nextLine(next, cs);
+      const switched = advanced.currentSceneId !== next.currentSceneId;
+      next = switched ? enterSceneWithEffects(advanced) : advanced;
+    }
+
+    const curScene = getScene(next.currentSceneId);
+    const curLine = curScene ? curScene.lines[next.currentLineIndex] : undefined;
+
+    // ⭐ 小游戏触发行：进入小游戏模式（结束后由 finishMinigame 跳回剧本）
+    if (curLine?.minigame) {
+      const withMini: GameState = {
+        ...next,
+        minigame: {
+          call: curLine.minigame,
+          started: false, // 首次进入还没开始玩 → 显示教程；点「开始训练」后置 true
+          score: 0,
+          noteYRatio: 0,
+          dir: 1,
+          finished: false,
+          completed: false,
+        },
+      };
+      setGameState(withMini);
+      setCurrentMinigame(curLine.minigame);
+      setPhase('minigame');
+      // ⭐ 进入小游戏也自动存档：读档后能回到小游戏继续（不会跳过）
+      const dayLabel = `第${withMini.currentDay}天`;
+      SaveManager.autoSave(withMini, dayLabel);
+      return;
+    }
 
     // 推进后检查是否需要显示选项
-    const nextScene = getScene(nextWithEffects.currentSceneId);
-    if (nextScene && GameEngine.isWaitingForChoice(nextWithEffects, nextScene)) {
-      setGameState(nextWithEffects);
+    if (curScene && GameEngine.isWaitingForChoice(next, curScene)) {
+      setGameState(next);
       setPhase('choice');
       return;
     }
 
     // 检查是否到达结局场景
-    if (nextWithEffects.currentSceneId.startsWith('ending_')) {
-      const ending = GameEngine.determineEnding(nextWithEffects);
+    if (next.currentSceneId.startsWith('ending_')) {
+      const ending = GameEngine.determineEnding(next);
       setCurrentEnding(ending);
-      setGameState(nextWithEffects);
+      setGameState(next);
       setPhase('ending');
       return;
     }
 
-    setGameState(nextWithEffects);
+    setGameState(next);
     setPhase('playing');
 
     // 自动存档
-    const dayLabel = `第${nextWithEffects.currentDay}天`;
-    SaveManager.autoSave(nextWithEffects, dayLabel);
+    const dayLabel = `第${next.currentDay}天`;
+    SaveManager.autoSave(next, dayLabel);
   }, [gameState, getCurrentScene, enterSceneWithEffects]);
 
   // 玩家做出选择
@@ -159,6 +206,37 @@ export function useGameStore() {
     [gameState, enterSceneWithEffects]
   );
 
+  // ⭐ 小游戏结束：跳转到小游戏文件「下一场：」指定的场景，继续剧情
+  const finishMinigame = useCallback(
+    (nextSceneId: string) => {
+      if (!gameState) return;
+      let next: GameState = { ...gameState, currentSceneId: nextSceneId, currentLineIndex: 0, minigame: null };
+      next = enterSceneWithEffects(next);
+      setCurrentMinigame(null);
+      // 万一小游戏出口是结局场景
+      if (next.currentSceneId.startsWith('ending_')) {
+        const ending = GameEngine.determineEnding(next);
+        setCurrentEnding(ending);
+        setGameState(next);
+        setPhase('ending');
+        return;
+      }
+      setGameState(next);
+      setPhase('playing');
+      const dayLabel = `第${next.currentDay}天`;
+      SaveManager.autoSave(next, dayLabel);
+    },
+    [gameState, enterSceneWithEffects]
+  );
+
+  // ⭐ 小游戏进行中：把当前进度写回游戏状态（存档会带上它，读档后从小游戏继续，不会跳过）
+  const updateMinigameProgress = useCallback((progress: Partial<MinigameRuntime>) => {
+    setGameState((prev) => {
+      if (!prev || !prev.minigame) return prev;
+      return { ...prev, minigame: { ...prev.minigame, ...progress } };
+    });
+  }, []);
+
   // 手动存档
   const saveGame = useCallback(
     (slot: number) => {
@@ -180,7 +258,13 @@ export function useGameStore() {
       return;
     }
     setGameState(save.state);
-    setPhase('playing');
+    if (save.state.minigame) {
+      // ⭐ 存档是在小游戏里存的：读档后回到小游戏继续（不会跳过）
+      setCurrentMinigame(save.state.minigame.call);
+      setPhase('minigame');
+    } else {
+      setPhase('playing');
+    }
     setSaveMessage('读档成功');
     setTimeout(() => setSaveMessage(''), 2000);
   }, []);
@@ -190,7 +274,13 @@ export function useGameStore() {
     const save = SaveManager.loadAutoSave();
     if (!save) return false;
     setGameState(save.state);
-    setPhase('playing');
+    if (save.state.minigame) {
+      // ⭐ 自动存档若在小游戏里，读档后回到小游戏继续
+      setCurrentMinigame(save.state.minigame.call);
+      setPhase('minigame');
+    } else {
+      setPhase('playing');
+    }
     return true;
   }, []);
 
@@ -213,6 +303,7 @@ export function useGameStore() {
     setPhase('title');
     setGameState(null);
     setCurrentEnding('');
+    setCurrentMinigame(null);
   }, []);
 
   return {
@@ -232,5 +323,8 @@ export function useGameStore() {
     getSaveSlots,
     replacePlayerName,
     returnToTitle,
+    currentMinigame,
+    finishMinigame,
+    updateMinigameProgress,
   };
 }

@@ -7,18 +7,22 @@
 // ✅ 改结局标题 → src/config.ts
 // ✅ 改剧情     → 游戏里「开发者」板块（标题画面 → 开发者）
 // ============================================================
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from './store/gameStore';
 import { SaveManager } from './engine/SaveManager';
+import { CHARACTERS } from './engine/GameEngine';
+import type { GameState, CharacterId } from './types/game';
 import { ENDINGS_CONFIG, BACKGROUNDS_CONFIG, SPRITES_CONFIG } from './config';
 import TitleScreen from './components/TitleScreen';
 import Background from './components/Background';
 import CharacterSprite from './components/CharacterSprite';
 import DialogBox from './components/DialogBox';
 import ChoicePanel from './components/ChoicePanel';
+import StatusPanel from './components/StatusPanel';
 import SaveLoadPanel from './components/SaveLoadPanel';
 import DeveloperMode from './components/DeveloperMode';
+import MinigameHost from './components/MinigameHost';
 
 // ============================================================
 // ⭐ 剧情加载：游戏自动读取 src/data/scripts/ 里的所有 .txt 剧本
@@ -41,6 +45,9 @@ export default function App() {
     getSaveSlots,
     replacePlayerName,
     returnToTitle,
+    currentMinigame,
+    finishMinigame,
+    updateMinigameProgress,
   } = useGameStore();
 
   const currentLine = getCurrentLine();
@@ -60,6 +67,68 @@ export default function App() {
   const spriteUrl = currentLine && currentLine.character !== 'narrator' && currentLine.character !== 'inner' && currentLine.character !== 'player'
     ? SPRITES_CONFIG[currentLine.character]?.[currentLine.expression ?? 'normal']
     : undefined;
+
+  // ⭐ 属性变化浮窗：对比前后状态，好感度/自我值变化时自动弹提示
+  const prevStateRef = useRef<GameState | null>(null);
+  const [statToasts, setStatToasts] = useState<{ id: number; text: string; color: string }[]>([]);
+  const statToastIdRef = useRef(0);
+
+  useEffect(() => {
+    const prev = prevStateRef.current;
+    prevStateRef.current = gameState;
+    if (!prev || !gameState) return;
+
+    const pops: { text: string; color: string }[] = [];
+
+    // 自我值变化
+    if (gameState.selfValue !== prev.selfValue) {
+      const delta = gameState.selfValue - prev.selfValue;
+      pops.push({
+        text: `自我值 ${delta > 0 ? '+' : ''}${delta}`,
+        color: delta > 0 ? '#4CAF7D' : '#E57373',
+      });
+    }
+
+    // 饱食度变化
+    if (gameState.satiety !== prev.satiety) {
+      const delta = gameState.satiety - prev.satiety;
+      pops.push({
+        text: `饱食度 ${delta > 0 ? '+' : ''}${delta}`,
+        color: delta > 0 ? '#4CAF7D' : '#E57373',
+      });
+    }
+
+    // 水合度变化
+    if (gameState.hydration !== prev.hydration) {
+      const delta = gameState.hydration - prev.hydration;
+      pops.push({
+        text: `水合度 ${delta > 0 ? '+' : ''}${delta}`,
+        color: delta > 0 ? '#4CAF7D' : '#E57373',
+      });
+    }
+
+    // 好感度变化（逐一对比所有角色）
+    (Object.keys(gameState.affinity) as CharacterId[]).forEach((id) => {
+      const before = prev.affinity[id] ?? 0;
+      const after = gameState.affinity[id] ?? 0;
+      if (after === before) return;
+      const delta = after - before;
+      const name = CHARACTERS[id]?.name ?? id;
+      pops.push({
+        text: `${name} 好感度 ${delta > 0 ? '+' : ''}${delta}`,
+        color: delta > 0 ? '#4CAF7D' : '#E57373',
+      });
+    });
+
+    if (pops.length === 0) return;
+    const baseId = ++statToastIdRef.current;
+    const items = pops.map((p, i) => ({ id: baseId + i, ...p }));
+    setStatToasts((list) => [...list, ...items]);
+    // 3 秒后自动消失
+    setTimeout(() => {
+      setStatToasts((list) => list.filter((x) => !items.some((it) => it.id === x.id)));
+    }, 3000);
+  }, [gameState]);
 
   // 存档 toast
   const [saveToast, setSaveToast] = useState('');
@@ -87,6 +156,27 @@ export default function App() {
     returnToTitle();
   };
 
+  // ⭐ 小游戏完成态：达标后不自动跳转，等玩家点击聊天框进入下一场
+  // （完成态存进 gameState.minigame，存档/读档后依然能恢复「▶ 点击继续」）
+  const [minigameActive, setMinigameActive] = useState(false);
+  const minigameRuntime = gameState?.minigame ?? null;
+  const minigameDone = phase === 'minigame' && !!minigameRuntime?.finished;
+  const pendingNextScene = minigameRuntime?.resolvedNextScene || minigameRuntime?.call.nextScene || '';
+
+  // 进入小游戏 → 记录「当前在小游戏中」（存档列表面板关闭时回到小游戏）
+  useEffect(() => { setMinigameActive(phase === 'minigame'); }, [phase]);
+
+  // 小游戏达标 → 把完成态写进游戏状态（存档可保存；读档后聊天框仍是「▶ 点击继续」）
+  const handleMinigameCompleted = useCallback((nextScene: string) => {
+    updateMinigameProgress({ finished: true, completed: true, resolvedNextScene: nextScene });
+  }, [updateMinigameProgress]);
+
+  // 点击聊天框 / 按回车 → 跳回剧本下一场
+  const handleMinigameContinue = useCallback(() => {
+    if (!minigameDone || !pendingNextScene) return;
+    finishMinigame(pendingNextScene);
+  }, [minigameDone, pendingNextScene, finishMinigame]);
+
   // 键盘快捷键
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -95,13 +185,19 @@ export default function App() {
         if (e.key === 's') handleQuickSave();
         if (e.key === 'l') setPhase('loading');
       }
+      // 小游戏里：存档/存档列表快捷键照常；达标后回车/空格=点击聊天框继续
+      if (phase === 'minigame') {
+        if (e.key === 's') handleQuickSave();
+        if (e.key === 'l') setPhase('loading');
+        if (minigameDone && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); handleMinigameContinue(); }
+      }
       if (e.key === 'Escape') {
-        if (phase === 'loading') setPhase('playing');
+        if (phase === 'loading') setPhase(minigameActive ? 'minigame' : 'playing');
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [phase, advance, setPhase, gameState]);
+  }, [phase, advance, setPhase, gameState, minigameDone, handleMinigameContinue, minigameActive]);
 
   // 开发者板块
   if (phase === 'developer') {
@@ -162,7 +258,7 @@ export default function App() {
     );
   }
 
-  // 游戏主界面
+  // 游戏主界面（小游戏时也走这里：剧本 UI 完整保留，小游戏叠加上去）
   return (
     <div style={{ width: '100vw', height: '100vh', overflow: 'hidden', position: 'relative' }}>
       {/* 背景（图片从 config.ts 的 BACKGROUNDS_CONFIG 配置，没图就显示蓝色渐变）*/}
@@ -172,6 +268,9 @@ export default function App() {
       {currentLine && currentLine.character !== 'narrator' && currentLine.character !== 'inner' && currentLine.character !== 'player' && (
         <CharacterSprite src={spriteUrl} expression={currentLine.expression} position="center" visible={true} />
       )}
+
+      {/* 状态面板：好感度/自我值可视化 */}
+      {gameState && <StatusPanel gameState={gameState} />}
 
       {/* 顶部按钮 */}
       <div style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', gap: '8px', zIndex: 20 }}>
@@ -229,23 +328,86 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      {/* 属性变化浮窗：好感度 / 自我值变化提示 */}
+      <div style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)', zIndex: 30, display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end', pointerEvents: 'none' }}>
+        <AnimatePresence>
+          {statToasts.map((t) => (
+            <motion.div
+              key={t.id}
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 24 }}
+              transition={{ duration: 0.25 }}
+              style={{
+                // ⭐ 液态玻璃：低不透明度 + 大模糊 + 饱和增强 + 顶部高光，
+                //    背后的背景图/角色立绘透过玻璃清晰可见（好感度/自我值变化提示）
+                background: 'rgba(255,255,255,0.18)',
+                backdropFilter: 'blur(28px) saturate(1.7) brightness(1.08)',
+                WebkitBackdropFilter: 'blur(28px) saturate(1.7) brightness(1.08)',
+                border: '1px solid rgba(255,255,255,0.6)',
+                borderTop: '1px solid rgba(255,255,255,0.85)',
+                borderRadius: '999px',
+                padding: '7px 16px',
+                fontSize: '13px',
+                fontWeight: 'bold',
+                color: t.color,
+                textShadow: '0 1px 1px rgba(255,255,255,0.4)',
+                boxShadow: '0 4px 20px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.7)',
+              }}
+            >
+              {t.text}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      {/* 小游戏区域：叠在剧本界面上（背景/状态面板/顶部按钮/聊天框全部保留） */}
+      {phase === 'minigame' && currentMinigame && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 5 }}>
+          <MinigameHost
+            currentMinigame={currentMinigame}
+            onCompleted={handleMinigameCompleted}
+            onReturnToTitle={handleReturnToTitle}
+            initialProgress={minigameRuntime}
+            onProgress={updateMinigameProgress}
+          />
+        </div>
+      )}
+
       {/* 对话框 */}
-      {currentLine && phase === 'playing' && (
+      {phase === 'minigame' ? (
+        /* 小游戏空聊天框：进行中保持空白，达标后显示「▶ 点击继续」 */
         <DialogBox
-          characterId={currentLine.character}
-          text={replacePlayerName(currentLine.text)}
+          characterId="narrator"
+          text=""
           playerName={gameState?.playerName ?? ''}
-          displayName={currentLine.displayName}
-          onAdvance={advance}
-          isWaitingChoice={
-            currentScene
-              ? currentScene.choices !== undefined &&
-                currentScene.choices.length > 0 &&
-                gameState !== null &&
-                gameState.currentLineIndex >= currentScene.lines.length - 1
-              : false
-          }
+          onAdvance={handleMinigameContinue}
+          isWaitingChoice={false}
+          empty
+          placeholder={minigameDone ? '▶ 点击继续' : ''}
+          // ⭐ 达标后 zIndex 提到 2100 → 浮在达标弹窗遮罩(1999)之上：
+          //    弹窗遮罩不遮住聊天框，聊天框始终可见可点；进行中保持 30 不干扰教程卡(2000)
+          zIndex={minigameDone ? 2100 : 30}
         />
+      ) : (
+        currentLine && phase === 'playing' && (
+          <DialogBox
+            characterId={currentLine.character}
+            text={replacePlayerName(currentLine.text)}
+            playerName={gameState?.playerName ?? ''}
+            displayName={currentLine.displayName}
+            expression={currentLine.expression}
+            onAdvance={advance}
+            isWaitingChoice={
+              currentScene
+                ? currentScene.choices !== undefined &&
+                  currentScene.choices.length > 0 &&
+                  gameState !== null &&
+                  gameState.currentLineIndex >= currentScene.lines.length - 1
+                : false
+            }
+          />
+        )
       )}
 
       {/* 选项面板 */}
@@ -262,7 +424,7 @@ export default function App() {
             mode="load"
             slots={slots}
             onLoad={loadGame}
-            onClose={() => setPhase('playing')}
+            onClose={() => setPhase(minigameActive ? 'minigame' : 'playing')}
           />
         )}
       </AnimatePresence>

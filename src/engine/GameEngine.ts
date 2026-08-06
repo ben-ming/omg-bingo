@@ -44,7 +44,9 @@ export function createInitialState(playerName: string): GameState {
       englishTeacher: 0, headTeacher: 0, mathTeacher: 0, chineseTeacher: 0,
       player: 0, narrator: 0, inner: 0,
     },
-    selfValue: GAME_CONFIG.initialSelfValue, // 自我值初始50，范围0-100
+    selfValue: GAME_CONFIG.initialSelfValue, // 自我值初始0，范围0-100
+    satiety: GAME_CONFIG.initialSatiety,     // 饱食度初始100，范围-100~100
+    hydration: GAME_CONFIG.initialHydration, // 水合度初始100，范围-100~100
     flags: {},         // 剧情开关，目前全空
     unlockedEndings: [], // 已解锁结局，目前全空
   };
@@ -57,6 +59,14 @@ const AFFINITY_MAX = 100;
 // 自我值上下限（0 到 100）
 const SELF_MIN = 0;
 const SELF_MAX = 100;
+
+// 饱食度上下限（-100 到 100）
+const SATIETY_MIN = -100;
+const SATIETY_MAX = 100;
+
+// 水合度上下限（-100 到 100）
+const HYDRATION_MIN = -100;
+const HYDRATION_MAX = 100;
 
 export const GameEngine = {
 
@@ -83,6 +93,18 @@ export const GameEngine = {
   changeSelfValue(state: GameState, value: number): GameState {
     const next = Math.min(SELF_MAX, Math.max(SELF_MIN, state.selfValue + value));
     return { ...state, selfValue: next };
+  },
+
+  // 修改饱食度（会自动限制在 -100~100 内）
+  changeSatiety(state: GameState, value: number): GameState {
+    const next = Math.min(SATIETY_MAX, Math.max(SATIETY_MIN, state.satiety + value));
+    return { ...state, satiety: next };
+  },
+
+  // 修改水合度（会自动限制在 -100~100 内）
+  changeHydration(state: GameState, value: number): GameState {
+    const next = Math.min(HYDRATION_MAX, Math.max(HYDRATION_MIN, state.hydration + value));
+    return { ...state, hydration: next };
   },
 
   // ⭐【进入场景自动增减属性】
@@ -115,6 +137,10 @@ export const GameEngine = {
         next = GameEngine.changeAffinity(next, effect.target, effect.value);
       } else if (effect.type === 'self') {
         next = GameEngine.changeSelfValue(next, effect.value);
+      } else if (effect.type === 'satiety') {
+        next = GameEngine.changeSatiety(next, effect.value);
+      } else if (effect.type === 'hydration') {
+        next = GameEngine.changeHydration(next, effect.value);
       }
     }
     return next;
@@ -159,6 +185,34 @@ export const GameEngine = {
       if (op === '<=') return state.selfValue <= val;
       if (op === '==') return state.selfValue === val;
       if (op === '!=') return state.selfValue !== val;
+      return false;
+    }
+
+    // 饱食度条件：饱食度>数值
+    const satietyMatch = cond.match(/^(饱食度|satiety)([><=!]+)([-+]?\d+)$/);
+    if (satietyMatch) {
+      const op = satietyMatch[2];
+      const val = parseInt(satietyMatch[3]);
+      if (op === '>') return state.satiety > val;
+      if (op === '>=') return state.satiety >= val;
+      if (op === '<') return state.satiety < val;
+      if (op === '<=') return state.satiety <= val;
+      if (op === '==') return state.satiety === val;
+      if (op === '!=') return state.satiety !== val;
+      return false;
+    }
+
+    // 水合度条件：水合度>数值
+    const hydrationMatch = cond.match(/^(水合度|hydration)([><=!]+)([-+]?\d+)$/);
+    if (hydrationMatch) {
+      const op = hydrationMatch[2];
+      const val = parseInt(hydrationMatch[3]);
+      if (op === '>') return state.hydration > val;
+      if (op === '>=') return state.hydration >= val;
+      if (op === '<') return state.hydration < val;
+      if (op === '<=') return state.hydration <= val;
+      if (op === '==') return state.hydration === val;
+      if (op === '!=') return state.hydration !== val;
       return false;
     }
 
