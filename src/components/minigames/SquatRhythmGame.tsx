@@ -4,9 +4,11 @@
 // 【蹲起音游】小游戏本体（单音符来回反弹 × 蹲起）
 //
 // 玩法：
-//   - 屏幕上始终只有【一个】音符，在上下两根判定线之间来回反弹
-//   - 【上方判定线 = 蹲下】音符到上方线时按 ↓（或点击上半屏）→ +1 分
-//   - 【下方判定线 = 站起】音符到下方线时按 ↑（或点击下半屏）→ +1 分
+//   - 屏幕上始终只有【一个】音符，在【上方判定线】（屏幕顶下方一点）与【下方判定线】之间来回反弹
+//     （上边界=屏幕内约 12%，音符不再飞出屏幕）
+//   - 【下方判定线 = 站起】音符压到下方线时按 ↑ / 点击屏幕 → +1 分（命中时显示「起」大字特效）
+//   - 【上方判定线 = 蹲】纯视觉提示线（【无判定功能】，与下方线同款式），
+//     音符到达上方线反弹时显示「蹲」大字特效
 //   - 每次触线只有一次得分机会：
 //       ✅ 音符【压到判定线】的瞬间按中 → +1 分（连击+1，Phigros 式清脆打击音、
 //          扩散环+星屑+判定线闪光特效、手机同步振动）
@@ -15,10 +17,10 @@
 //   - 打击音效仿 Phigros：短促清脆"嗒"，固定音色；MISS 无打击音
 //   - ⭐ 分数最低 0：扣分不会把分数扣成负数
 //   - 音符永不消失，一直来回反弹，直到积分 ≥ targetScore → 本轮达标
-//   - ⭐【长按音符】每次命中反弹时有概率（约 22%）触发：普通音符消失，透明玻璃
-//     长条从屏幕最上方缓缓落下（速度比点击音符慢一半），【底端】压到下方判定线时
-//     按住 ↑ 或 ↓（提前按住 = MISS），一直按到【顶端】到判定线 → +2 分并变回
-//     普通音符向上反弹；中途松手 / 没按住 = MISS（未按住=透明玻璃，按住=绿色玻璃）
+//   - ⭐【长按音符】每次命中反弹时有概率（约 22%）触发（长按【成功命中】时显示「偷懒」大字特效）：
+//     普通音符消失，透明玻璃长条从屏幕最上方缓缓落下（速度比点击音符慢一半），
+//     【底端】压到下方判定线时按住 ↑ 或 ↓（提前按住 = MISS），一直按到【顶端】到判定线
+//     → +2 分并变回普通音符向上反弹；中途松手 / 没按住 = MISS（未按住=透明玻璃，按住=绿色玻璃）
 //
 // 暂停：顶栏 ⏸ 按钮 或按 P / Esc（音符冻结、音乐暂停）
 // 教学：进入后【始终】先显示【操作说明】教程卡（首次进入、读档回来都会显示，
@@ -37,8 +39,9 @@
 //   音乐等第一次按键/点开始后再解锁启动。
 //
 // 交互：
-//   电脑：↑ = 站起（下方线）、↓ = 蹲下（上方线）、P / Esc = 暂停
-//   触屏：点击屏幕（音符在哪个判定线附近就按对应的动作）
+//   电脑：↑ = 站起（下方线）、P / Esc = 暂停（↑ / ↓ 都可在下方线判定）
+//   触屏：点击屏幕（音符压到下方判定线时按）
+//   上方线【无判定】：音符到达时只显示「蹲」提示，无需按键
 //   ⭐ 长按音符：底端压到下方判定线时按住 ↑ 或 ↓ / 长按屏幕（提前按住 = MISS），
 //     一直按到顶端到判定线 → +2 分（松手即结束长按）
 // ============================================================
@@ -104,6 +107,7 @@ const chipStyle: React.CSSProperties = {
 };
 
 interface FloatItem { id: number; text: string; color: string; y: number }
+interface ActionWord { id: number; word: string; y: number; color: string } // ⭐ 蹲/起 大字动作特效
 interface Particle { dx: number; dy: number }
 interface BurstItem { id: number; y: number; kind: 'hit' | 'miss'; lineY?: number; particles: Particle[] }
 
@@ -169,8 +173,8 @@ export default function SquatRhythmGame({
   // 可变游戏状态：rAF 循环里直接读写，避免闭包读到旧值
   const stateRef = useRef({
     noteY: 0,                       // 音符中心 y（相对容器）
-    dir: 1 as 1 | -1,               // 1=向下（奔下方判定线/站起） -1=向上（奔上方判定线/蹲下）
-    pending: null as 'top' | 'bottom' | null, // 当前正在判定的是哪条线的触线
+    dir: 1 as 1 | -1,               // 1=向下（奔下方判定线/站起） -1=向上（奔反弹上边界）
+    pending: null as 'bottom' | null, // 当前正在判定的是下方判定线的触线
     scored: false,                  // 本次触线是否已得分
     score: 0,
     combo: 0,                       // 连击数（命中+1，MISS 归零）
@@ -183,8 +187,8 @@ export default function SquatRhythmGame({
     skipped: false,      // 跳过小游戏（达标弹窗文案区分用）
   });
 
-  const topLineRef = useRef(0);     // 上方判定线 y（蹲下）
-  const bottomLineRef = useRef(0);  // 下方判定线 y（站起）
+  const topLineRef = useRef(0);     // 音符反弹上边界 y（屏幕顶下方一点；有视觉线，无判定功能）
+  const bottomLineRef = useRef(0);  // 下方判定线 y（站起 · 判定）
   const rafRef = useRef(0);
   const pianoRef = useRef<PianoPlayer | null>(null);
   const startedRef = useRef(false);
@@ -219,8 +223,10 @@ export default function SquatRhythmGame({
   const [combo, setCombo] = useState(0);
   const [floats, setFloats] = useState<FloatItem[]>([]);
   const [bursts, setBursts] = useState<BurstItem[]>([]);
+  const [actionWords, setActionWords] = useState<ActionWord[]>([]); // ⭐ 蹲/起 大字动作特效
   const floatIdRef = useRef(0);
   const burstIdRef = useRef(0);
+  const actionIdRef = useRef(0);
 
   // ⚙ 小游戏设置（打击音效 / 振动反馈），localStorage 记忆
   const [settings, setSettings] = useState<MiniSettings>(() => {
@@ -247,6 +253,13 @@ export default function SquatRhythmGame({
     const id = ++floatIdRef.current;
     setFloats((list) => [...list, { id, text, color, y }]);
     setTimeout(() => setFloats((list) => list.filter((f) => f.id !== id)), 900);
+  }, []);
+
+  // ⭐ 蹲/起 大字动作特效：音符到达对应判定线时的动作提示字（蹲=上方线 / 起=下方线命中）
+  const addActionWord = useCallback((word: string, color: string, y: number) => {
+    const id = ++actionIdRef.current;
+    setActionWords((list) => [...list, { id, word, y, color }]);
+    setTimeout(() => setActionWords((list) => list.filter((w) => w.id !== id)), 650);
   }, []);
 
   // 打击特效（Phigros 风格）：命中=青色扩散环+中心闪光+星屑+判定线闪光；
@@ -324,17 +337,14 @@ export default function SquatRhythmGame({
     s.scored = false;
     s.holdOk = false;
     s.holdFailed = false;
-    // 长按音符出现时【不弹任何提示文字】：由长条本身的形态（透明玻璃竖直长条）表达，
-    // 避免屏幕上突然跳字干扰节奏
   }, []);
 
-  // 尝试击中：kind='squat' → 上方判定线（蹲下 ↓），kind='stand' → 下方判定线（站起 ↑）
-  const tryHit = useCallback((kind: 'squat' | 'stand') => {
+  // 尝试击中：音符压到【下方判定线】时按 ↑ / 点击屏幕 → +1 分（站起）
+  const tryHit = useCallback(() => {
     const s = stateRef.current;
     if (s.finished || !startedRef.current || pausedRef.current) return;
-    const line = kind === 'stand' ? bottomLineRef.current : topLineRef.current;
-    const want = kind === 'stand' ? 'bottom' : 'top';
-    if (s.pending !== want) return;                    // 音符此刻不在该线判定中
+    const line = bottomLineRef.current;
+    if (s.pending !== 'bottom') return;                // 音符此刻不在下方判定线判定中
     if (s.scored) return;                              // 本次触线已得过分
     const dist = Math.abs(s.noteY - line);
     if (dist <= PERFECT_ZONE) {
@@ -345,6 +355,7 @@ export default function SquatRhythmGame({
       setScore(s.score);
       setCombo(s.combo);
       addFloat('+1', '#4FC3F7', s.noteY);
+      addActionWord('起', '#4FC3F7', line); // ⭐ 命中下判定线（站起）→ 显示「起」大字特效
       addBurst(s.noteY, 'hit', line);
       if (settingsRef.current.sfx) pianoRef.current?.hitSound();
       if (settingsRef.current.vibe) vibrate(s.combo >= 8 ? [10, 25, 10] : [8]);
@@ -356,7 +367,7 @@ export default function SquatRhythmGame({
       s.scored = true;
       onMiss(s.noteY);
     }
-  }, [addFloat, addBurst, onMiss, spawnHoldNote, pushProgress, vibrate]);
+  }, [addFloat, addActionWord, addBurst, onMiss, spawnHoldNote, pushProgress, vibrate]);
 
   // 触屏/鼠标按下：普通音符=点击判定；长按音符=开始按住（与 ↑ 键等效）
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -368,8 +379,7 @@ export default function SquatRhythmGame({
       holdingRef.current = true; // 长按音符：按住屏幕 = 正在长按
       return;
     }
-    if (s.pending === 'bottom') tryHit('stand');
-    else if (s.pending === 'top') tryHit('squat');
+    if (s.pending === 'bottom') tryHit(); // 下方判定线：音符压线时点击 = 站起判定
   };
 
   // 惰性启动钢琴：首次按键 / 开始训练时解锁音频（keydown / click 属于用户手势）
@@ -438,10 +448,11 @@ export default function SquatRhythmGame({
     const el = containerRef.current;
     if (!el) return;
     const h = el.clientHeight;
-    // ⭐ 打音游时聊天框【隐藏】（底部空间完全释放）→ 判定线距离拉远：
-    //    上方 20%（避开顶部信息栏）→ 下方 80%（底部留给操作提示），
-    //    上下线间距约 60% 高度，比之前（24%→60%）更远更舒展
-    const topPct = 0.20;
+    // ⭐ 打音游时聊天框【隐藏】（底部空间完全释放）→ 可玩区域拉大：
+    //    ⭐ 反弹上边界设在【屏幕顶下方一点】（屏幕内约 12%）→ 音符在两条线之间来回反弹，
+    //       不再飞出屏幕；上方线【无判定功能】（纯视觉，到达时显示「蹲」），
+    //       下方线 = 判定线（站起，命中显示「起」）
+    const topPct = 0.12;  // ⭐ 上边界：屏幕顶下方一点（在此反弹；有视觉线但无判定功能）
     const bottomPct = 0.80;
     topLineRef.current = h * topPct;
     bottomLineRef.current = h * bottomPct;
@@ -465,7 +476,7 @@ export default function SquatRhythmGame({
         // ⭐ 读档回来【同样先显示教程】（达标态除外），点「开始训练」再从存档位置继续；
         //    started 字段仅存档兼容，不再控制教程显隐
       } else {
-        s.noteY = topLineRef.current; // 首次：从上方判定线出发
+        s.noteY = topLineRef.current; // 首次：从上方反弹上边界出发（屏幕内顶部，向下弹）
       }
     }
   }, [initialProgress]);
@@ -493,10 +504,9 @@ export default function SquatRhythmGame({
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
           ensureMusic();
-          // 长按音符：按住 ↑ 或 ↓ 都可以（松开即结束）；普通音符 ↑=站起 ↓=蹲下
+          // 长按音符：按住 ↑ 或 ↓ 都可以（松开即结束）；普通音符 ↑/↓ = 下方线站起判定
           if (stateRef.current.mode === 'hold') holdingRef.current = true;
-          else if (e.key === 'ArrowUp') tryHit('stand');
-          else tryHit('squat');
+          else tryHit();
         }
       }
     };
@@ -565,6 +575,7 @@ export default function SquatRhythmGame({
               setCombo(s.combo);
               addFloat('+2', '#CE93D8', s.noteY);
               addBurst(s.noteY, 'hit', line);
+              addActionWord('偷懒', '#AB47BC', line); // ⭐ 长按【成功命中】时显示「偷懒」大字特效（与「起」同在下判定线）
               if (settingsRef.current.sfx) pianoRef.current?.holdEndSound(); // 长按结束音
               if (settingsRef.current.vibe) vibrate([12]);
               pushProgress();
@@ -582,24 +593,20 @@ export default function SquatRhythmGame({
 
           // 碰到判定线 → 反弹（音符中心压线即弹，永不消失）
           if (s.dir === 1 && s.noteY >= bottom) { s.noteY = bottom; s.dir = -1; }
-          else if (s.dir === -1 && s.noteY <= top) { s.noteY = top; s.dir = 1; }
+          else if (s.dir === -1 && s.noteY <= top) {
+            s.noteY = top; s.dir = 1;
+            addActionWord('蹲', '#FFB300', top); // ⭐ 到达上判定线（蹲）→ 显示「蹲」大字特效（无判定功能）
+          }
 
-          // 完全离开某条线的判定窗口 → 本次触线结算（没得分就 MISS）
+          // 完全离开下方判定线的判定窗口 → 本次触线结算（没得分就 MISS）
           if (s.pending === 'bottom' && s.noteY < bottom - HIT_ZONE) {
             if (!s.scored) onMiss(bottom);
             s.pending = null; s.scored = false;
-          } else if (s.pending === 'top' && s.noteY > top + HIT_ZONE) {
-            if (!s.scored) onMiss(top);
-            s.pending = null; s.scored = false;
           }
 
-          // 进入某条线的判定窗口 → 开始一次新的触线判定
-          if (s.pending === null) {
-            if (s.dir === 1 && s.noteY >= bottom - HIT_ZONE && s.noteY <= bottom) {
-              s.pending = 'bottom'; // 即将触下方线 → 站起
-            } else if (s.dir === -1 && s.noteY <= top + HIT_ZONE && s.noteY >= top) {
-              s.pending = 'top';    // 即将触上方线 → 蹲下
-            }
+          // 进入下方判定线的判定窗口 → 开始一次新的触线判定（站起）
+          if (s.pending === null && s.dir === 1 && s.noteY >= bottom - HIT_ZONE && s.noteY <= bottom) {
+            s.pending = 'bottom';
           }
         }
 
@@ -719,19 +726,16 @@ export default function SquatRhythmGame({
         </div>
       </div>
 
-      {/* 上方判定线（蹲下 · ↓） — 20%，与 measure() 的可玩区域一致 */}
-      <div style={{ position: 'absolute', left: '6%', right: '6%', top: '20%', zIndex: 2, pointerEvents: 'none' }}>
+      {/* 上方判定线（蹲） — 12%（纯视觉，无判定功能；与下方线同款式，音符到达时显示「蹲」特效；无标签） */}
+      <div style={{ position: 'absolute', left: '6%', right: '6%', top: '12%', zIndex: 2, pointerEvents: 'none' }}>
         <div style={{ height: '3px', borderRadius: '2px', background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 14px rgba(255,255,255,0.45)' }} />
-        <div style={{ ...chipStyle, position: 'absolute', right: '2%', top: '-38px' }}>
-          <span style={{ color: '#4A90D9' }}>↓</span> 上方判定线 · 蹲下
-        </div>
       </div>
 
-      {/* 下方判定线（站起 · ↑） — 80%（打音游时聊天框隐藏，底部空间完全释放给音游） */}
+      {/* 下方判定线（站起 · ↑） — 80%（判定线；命中显示「起」；打音游时聊天框隐藏，底部空间完全释放给音游） */}
       <div style={{ position: 'absolute', left: '6%', right: '6%', top: '80%', zIndex: 2, pointerEvents: 'none' }}>
         <div style={{ height: '3px', borderRadius: '2px', background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 14px rgba(255,255,255,0.45)' }} />
         <div style={{ ...chipStyle, position: 'absolute', right: '2%', top: '10px' }}>
-          <span style={{ color: '#7CB342' }}>↑</span> 下方判定线 · 站起
+          <span style={{ color: '#7CB342' }}>↑</span> 判定线 · 站起
         </div>
       </div>
 
@@ -801,6 +805,28 @@ export default function SquatRhythmGame({
             }}
           >
             {f.text}
+          </motion.div>
+        ))}
+      </AnimatePresence>
+
+      {/* ⭐ 蹲/起 大字动作特效：音符到达对应判定线时的动作提示（蹲=上方线 / 起=下方线命中） */}
+      <AnimatePresence>
+        {actionWords.map((w) => (
+          <motion.div
+            key={w.id}
+            initial={{ opacity: 0, scale: 0.5, y: 0 }}
+            animate={{ opacity: [0, 1, 1, 0], scale: [0.6, 1.15, 1, 1.1], y: -56 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.62, times: [0, 0.2, 0.7, 1] }}
+            style={{
+              position: 'absolute', left: '50%', top: w.y - 30,
+              transform: 'translateX(-50%)', zIndex: 8, pointerEvents: 'none',
+              fontSize: 'clamp(30px, calc(5 * var(--cvw)), 44px)', fontWeight: 'bold',
+              color: w.color, lineHeight: 1,
+              textShadow: `0 0 24px ${w.color}cc, 0 3px 10px rgba(0,0,0,0.35)`,
+            }}
+          >
+            {w.word}
           </motion.div>
         ))}
       </AnimatePresence>
@@ -903,7 +929,7 @@ export default function SquatRhythmGame({
           display: 'flex', justifyContent: 'center',
           flexWrap: 'wrap', textAlign: 'center', ...glassCard,
         }}>
-          蹲下：到上方线按 ↓　·　站起：到下方线按 ↑　·　长按 +2　·　P 暂停
+          「蹲」上方线（无判定）·「起」下方线：到下方判定线按 ↑ / 点击屏幕　·　偷懒长按 +2　·　P 暂停
         </div>
       )}
 
@@ -1068,21 +1094,22 @@ export default function SquatRhythmGame({
                 🎵 {def.title} · 操作说明
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: 'clamp(13px, calc(2 * var(--cvw)), 15px)', lineHeight: 1.55 }}>
-                <RuleRow icon="↓" color="#4A90D9">
-                  音符到【上方判定线】= <b>蹲下</b> → 按 ↓ 或点上半屏
-                </RuleRow>
                 <RuleRow icon="↑" color="#7CB342">
-                  音符到【下方判定线】= <b>站起</b> → 按 ↑ 或点下半屏
+                  音符压到【下方判定线】= <b>站起</b> → 按 ↑ / 点击屏幕 → <b>+1 分</b>（显示<b>「起」</b>特效）
+                </RuleRow>
+                <RuleRow icon="↓" color="#FFB300">
+                  <b>上方判定线</b>（屏幕顶下方一点）<b>纯视觉提示</b>：<b>无判定功能</b>，
+                  音符到达时显示<b>「蹲」</b>特效，<b>无需按键</b>
                 </RuleRow>
                 <RuleRow icon="⚠️" color="#E57373">
                   离判定线很近但<b>还没压线</b>就按 → <b>直接 MISS</b>（消耗本次机会并扣分）
                 </RuleRow>
                 <RuleRow icon="🤚" color="#AB47BC">
-                  <b>长按音符</b>（命中后<b>小概率触发</b>）：普通音符消失，<b>透明玻璃长条</b>
-                  从<b>屏幕最上方</b>缓缓落下（<b>速度减半</b>），看它<b>底端</b>压到
-                  下方判定线时<b>按住 ↑ 或 ↓ / 长按屏幕</b>（<b>提前按住 = MISS</b>），
-                  一直按到<b>顶端</b>到判定线 → <b>+2 分</b>并变回普通音符向上反弹；
-                  <b>中途松手 / 没按住 = MISS</b>
+                  <b>长按音符</b>（命中后<b>小概率触发</b>，<b>成功按完</b>时弹出<b>「偷懒」</b>提示）：
+                  普通音符消失，<b>透明玻璃长条</b>从<b>屏幕最上方</b>缓缓落下（<b>速度减半</b>），
+                  看它<b>底端</b>压到下方判定线时<b>按住 ↑ 或 ↓ / 长按屏幕</b>
+                  （<b>提前按住 = MISS</b>），一直按到<b>顶端</b>到判定线 → <b>+2 分</b>
+                  并变回普通音符向上反弹；<b>中途松手 / 没按住 = MISS</b>
                 </RuleRow>
                 <RuleRow icon="🔥" color="#FFB300">
                   连续按中累积 <b>连击</b>：清脆打击音 + 扩散特效 + 手机振动
@@ -1091,7 +1118,7 @@ export default function SquatRhythmGame({
                 <div>🎯 目标 <b>{targetScore}</b> 分，按中 <b>+1</b> 分；
                   {penalty > 0 ? <>没按中 <b>-{penalty}</b> 分</> : <>没按中不扣分</>}；
                   分数最低 0，不会扣成负数</div>
-                <div>⏱ 音符在两线之间来回反弹，攒够目标分即完成本轮（进度可存档）</div>
+                <div>⏱ 音符在【上方判定线（蹲，纯视觉）】与【下方判定线（站起判定）】之间来回反弹：到达上方线显示<b>「蹲」</b>、命中下方线显示<b>「起」</b>，攒够目标分即完成本轮（进度可存档）</div>
               </div>
               <div style={{
                 marginTop: '14px', paddingTop: '12px',
