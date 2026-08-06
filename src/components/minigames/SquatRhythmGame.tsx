@@ -73,24 +73,27 @@ const NOTE_RADIUS = 30;
 const HOLD_BAR_W = 56;   // 长条宽度（比普通音符宽，更醒目）
 const HOLD_BAR_H = 170;  // 长条高度（顶端=noteY 向下延伸；底端=noteY+H 先到判定线）
 
-// 毛玻璃卡片（与 DialogBox / TitleScreen 同款设计语言）
+// 液态玻璃卡片（与 DialogBox / TitleScreen 同款设计语言）：
+// 更透的渐变底 + 大 blur 与 saturate 增色 + 顶部高光与底部微弱反光 → 真实"液体玻璃"质感
 const glassCard: React.CSSProperties = {
   display: 'flex', alignItems: 'center',
   padding: '8px 20px',
-  background: 'rgba(255,255,255,0.3)',
-  backdropFilter: 'blur(20px)',
-  WebkitBackdropFilter: 'blur(20px)',
-  border: '1px solid rgba(255,255,255,0.55)',
-  borderRadius: '999px',
-  boxShadow: '0 4px 20px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.7)',
-  color: 'rgba(255,255,255,0.95)',
+  background: 'linear-gradient(135deg, rgba(255,255,255,0.28), rgba(255,255,255,0.10))',
+  backdropFilter: 'blur(28px) saturate(1.7)',
+  WebkitBackdropFilter: 'blur(28px) saturate(1.7)',
+  border: '1px solid rgba(255,255,255,0.42)',
+  // ⭐ 与全局 UI 统一：方形 + 圆角（DialogBox/ChoicePanel/TitleScreen 同款风格），
+  //    不再是胶囊/方圆形（999px）
+  borderRadius: '14px',
+  boxShadow: '0 4px 20px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -6px 14px rgba(255,255,255,0.10)',
+  color: 'rgba(255,255,255,0.96)',
   fontSize: 'clamp(13px, calc(2 * var(--cvw)), 15px)',
   fontWeight: 'bold',
 };
 
-// 判定线标签胶囊
+// 判定线标签（方形+圆角，与全局 UI 统一）
 const chipStyle: React.CSSProperties = {
-  display: 'inline-block', padding: '3px 12px', borderRadius: '999px',
+  display: 'inline-block', padding: '3px 12px', borderRadius: '12px', // ⭐ 方形+圆角（去掉方圆形）
   background: 'rgba(255,255,255,0.28)',
   backdropFilter: 'blur(16px)',
   WebkitBackdropFilter: 'blur(16px)',
@@ -132,7 +135,7 @@ function Toggle({ label, on, onClick }: { label: string; on: boolean; onClick: (
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       style={{
         display: 'inline-flex', alignItems: 'center', gap: '7px', cursor: 'pointer',
-        padding: '6px 14px', borderRadius: '999px',
+        padding: '6px 14px', borderRadius: '12px', // ⭐ 方形+圆角
         border: '1px solid rgba(255,255,255,0.55)',
         background: on ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.16)',
         color: on ? '#1a3a6b' : 'rgba(255,255,255,0.7)',
@@ -190,6 +193,16 @@ export default function SquatRhythmGame({
   const pausedRef = useRef(false);
   const pianoStartedRef = useRef(false);
   const holdingRef = useRef(false); // 长按输入是否被按住（↑ 键 / 长按屏幕）
+
+  // ⭐ 教程卡 portal 目标：16:9 画布（.landscape-canvas），而不是 document.body。
+  //    教程卡必须留在画布内、随画布一起被 scale 等比缩放，才能和其余 UI 完全对齐；
+  //    若 portal 到 body + position:fixed，会脱离强制横屏适配层，在非 16:9 屏幕
+  //    上「占满全屏、显示不全」且卡片宽高比例失真。
+  //    画布级 zIndex:2000 仍 > 聊天框(30)/顶部按钮(20)，无需定点到 body 也能盖过一切。
+  const [canvasRoot, setCanvasRoot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setCanvasRoot(document.querySelector('.landscape-canvas'));
+  }, []);
 
   // 渲染用 state
   const [score, setScore] = useState(0);
@@ -311,8 +324,9 @@ export default function SquatRhythmGame({
     s.scored = false;
     s.holdOk = false;
     s.holdFailed = false;
-    addFloat('🤚 长按音符！', '#CE93D8', topLineRef.current);
-  }, [addFloat]);
+    // 长按音符出现时【不弹任何提示文字】：由长条本身的形态（透明玻璃竖直长条）表达，
+    // 避免屏幕上突然跳字干扰节奏
+  }, []);
 
   // 尝试击中：kind='squat' → 上方判定线（蹲下 ↓），kind='stand' → 下方判定线（站起 ↑）
   const tryHit = useCallback((kind: 'squat' | 'stand') => {
@@ -424,12 +438,13 @@ export default function SquatRhythmGame({
     const el = containerRef.current;
     if (!el) return;
     const h = el.clientHeight;
-    // ⭐ 判定线定位避开底部剧本聊天框（DialogBox 占据画布最底部约 26% 高度，74%→100%）
-    //    之前下方线在 74%，正好与聊天框顶端几乎重叠、被聊天框(更高层)盖住 → "判定线有时候看不到"
-    //    现在把两条线都收进聊天框以上的可玩区域：
-    //      上方线 24%（避开顶部信息栏）→ 下方线 60%（避开底部聊天框+操作提示）
-    topLineRef.current = h * 0.24;
-    bottomLineRef.current = h * 0.60;
+    // ⭐ 打音游时聊天框【隐藏】（底部空间完全释放）→ 判定线距离拉远：
+    //    上方 20%（避开顶部信息栏）→ 下方 80%（底部留给操作提示），
+    //    上下线间距约 60% 高度，比之前（24%→60%）更远更舒展
+    const topPct = 0.20;
+    const bottomPct = 0.80;
+    topLineRef.current = h * topPct;
+    bottomLineRef.current = h * bottomPct;
     const s = stateRef.current;
 
     if (!initializedRef.current) {
@@ -635,16 +650,20 @@ export default function SquatRhythmGame({
       onPointerCancel={() => { holdingRef.current = false; }}
       onPointerLeave={() => { holdingRef.current = false; }}
       style={{
-        position: 'absolute', inset: 0, overflow: 'hidden',
+        position: 'absolute',
+        inset: 0,
+        overflow: 'hidden',
         userSelect: 'none', cursor: 'pointer', touchAction: 'none',
-        // 淡淡的深蓝遮罩：让白色毛玻璃 UI 在浅色背景图上依然清晰
+        // 淡深蓝遮罩让毛玻璃 UI 在浅色背景图上清晰
         background: 'rgba(8,20,45,0.20)',
       }}
     >
-      {/* 顶部信息栏：毛玻璃卡片（与对话框同款质感），避开右上角剧本按钮 */}
+      {/* 顶部信息栏：液态玻璃卡片（与对话框同款质感），避开右上角剧本按钮
+          ⭐ zIndex 12 > 暂停遮罩(11)：暂停时顶栏【浮在遮罩之上】，分数/继续/跳过按钮
+          保持清晰可见可点，不会被遮罩压暗遮挡 */}
       <div style={{
         position: 'absolute', top: 'max(58px, calc(8 * var(--cvh)))', left: 'max(12px, calc(3 * var(--cvw)))', right: 'max(12px, calc(3 * var(--cvw)))',
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', zIndex: 6,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', zIndex: 12,
       }}>
         <div style={glassCard}>
           <span style={{ marginRight: '6px' }}>🎵</span>
@@ -679,6 +698,16 @@ export default function SquatRhythmGame({
               {paused ? '▶' : '⏸'}
             </motion.button>
           )}
+          {started && !finished && (
+            <motion.button
+              onClick={(e) => { e.stopPropagation(); skipGame(); }}
+              whileTap={{ scale: 0.9 }}
+              style={{ ...glassCard, cursor: 'pointer', padding: '8px 12px', fontSize: 'clamp(14px, calc(2.2 * var(--cvw)), 17px)' }}
+              title="跳过本轮小游戏（不拿分，直接进入下一场）"
+            >
+              ⏭ 跳过
+            </motion.button>
+          )}
           <motion.button
             onClick={(e) => { e.stopPropagation(); toggleMute(); }}
             whileTap={{ scale: 0.9 }}
@@ -690,16 +719,16 @@ export default function SquatRhythmGame({
         </div>
       </div>
 
-      {/* 上方判定线（蹲下 · ↓） — 24%，与 measure() 的可玩区域一致 */}
-      <div style={{ position: 'absolute', left: '6%', right: '6%', top: '24%', zIndex: 2, pointerEvents: 'none' }}>
+      {/* 上方判定线（蹲下 · ↓） — 20%，与 measure() 的可玩区域一致 */}
+      <div style={{ position: 'absolute', left: '6%', right: '6%', top: '20%', zIndex: 2, pointerEvents: 'none' }}>
         <div style={{ height: '3px', borderRadius: '2px', background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 14px rgba(255,255,255,0.45)' }} />
         <div style={{ ...chipStyle, position: 'absolute', right: '2%', top: '-38px' }}>
           <span style={{ color: '#4A90D9' }}>↓</span> 上方判定线 · 蹲下
         </div>
       </div>
 
-      {/* 下方判定线（站起 · ↑） — 60%，在底部聊天框/操作提示之上，始终可见 */}
-      <div style={{ position: 'absolute', left: '6%', right: '6%', top: '60%', zIndex: 2, pointerEvents: 'none' }}>
+      {/* 下方判定线（站起 · ↑） — 80%（打音游时聊天框隐藏，底部空间完全释放给音游） */}
+      <div style={{ position: 'absolute', left: '6%', right: '6%', top: '80%', zIndex: 2, pointerEvents: 'none' }}>
         <div style={{ height: '3px', borderRadius: '2px', background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 14px rgba(255,255,255,0.45)' }} />
         <div style={{ ...chipStyle, position: 'absolute', right: '2%', top: '10px' }}>
           <span style={{ color: '#7CB342' }}>↑</span> 下方判定线 · 站起
@@ -719,7 +748,7 @@ export default function SquatRhythmGame({
             position: 'absolute', left: '50%', top: noteY, // ⭐ 顶端=noteY，向下延伸到底端
             width: HOLD_BAR_W, height: HOLD_BAR_H,
             transform: 'translateX(-50%)', zIndex: 4, pointerEvents: 'none',
-            borderRadius: '999px',
+            borderRadius: '999px', // ⭐ 长按音条：保留之前的【两端全圆胶囊形】（不随其他 UI 改方形）
             background: holdOk
               ? 'linear-gradient(180deg, rgba(129,212,116,0.55), rgba(76,175,125,0.85))'
               : 'linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05))', // ⭐ 透明玻璃
@@ -764,7 +793,7 @@ export default function SquatRhythmGame({
             style={{
               position: 'absolute', left: '50%', top: f.y - 46,
               transform: 'translateX(-50%)', zIndex: 7, pointerEvents: 'none',
-              padding: '3px 14px', borderRadius: '999px',
+              padding: '3px 14px', borderRadius: '12px', // ⭐ 方形+圆角
               background: 'rgba(255,255,255,0.9)',
               color: f.color, fontWeight: 'bold',
               fontSize: 'clamp(16px, calc(2.4 * var(--cvw)), 20px)',
@@ -821,7 +850,7 @@ export default function SquatRhythmGame({
               position: 'absolute', left: 0, right: 0, top: (b.lineY ?? 0) - 3,
               height: 6, zIndex: 4, pointerEvents: 'none', transformOrigin: 'center',
               background: 'linear-gradient(90deg, transparent, rgba(129,212,250,0.95), transparent)',
-              borderRadius: '999px',
+              borderRadius: '6px', // ⭐ 判定线闪光：细横条小圆角
             }}
           />
         ))}
@@ -867,7 +896,9 @@ export default function SquatRhythmGame({
       {/* 底部操作提示（毛玻璃卡片）：放在聊天框上方，不遮挡剧本聊天框 */}
       {started && !finished && (
         <div style={{
-          position: 'absolute', bottom: 'calc(clamp(140px, calc(26 * var(--cvh)), 210px) + max(10px, calc(2 * var(--cvh))) + 12px + env(safe-area-inset-bottom, 0px))', left: 'max(10px, calc(3 * var(--cvw)))', right: 'max(10px, calc(3 * var(--cvw)))',
+          // ⭐ 打音游时聊天框隐藏 → 操作提示直接贴近底部安全区
+          position: 'absolute', bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+          left: 'max(10px, calc(3 * var(--cvw)))', right: 'max(10px, calc(3 * var(--cvw)))',
           zIndex: 6, pointerEvents: 'none',
           display: 'flex', justifyContent: 'center',
           flexWrap: 'wrap', textAlign: 'center', ...glassCard,
@@ -886,9 +917,10 @@ export default function SquatRhythmGame({
             style={{
               position: 'absolute', inset: 0, zIndex: 11,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'rgba(8,20,45,0.35)',
-              backdropFilter: 'blur(6px)',
-              WebkitBackdropFilter: 'blur(6px)',
+              // ⭐ 遮罩盖住【游戏画面/音符】，但顶栏(12)浮在其上 → 层级正确
+              background: 'rgba(8,20,45,0.40)',
+              backdropFilter: 'blur(8px)',
+              WebkitBackdropFilter: 'blur(8px)',
             }}
           >
             <motion.div
@@ -896,13 +928,14 @@ export default function SquatRhythmGame({
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: 'spring', stiffness: 220, damping: 16 }}
               style={{
+                // ⭐ 暂停卡片：液态玻璃（渐变透光 + 大 blur 与 saturate + 顶部高光 + 底部反光）
                 padding: '30px 44px', textAlign: 'center',
-                background: 'rgba(255,255,255,0.4)',
-                backdropFilter: 'blur(24px)',
-                WebkitBackdropFilter: 'blur(24px)',
-                border: '1px solid rgba(255,255,255,0.6)',
+                background: 'linear-gradient(135deg, rgba(255,255,255,0.24), rgba(255,255,255,0.08))',
+                backdropFilter: 'blur(32px) saturate(1.8)',
+                WebkitBackdropFilter: 'blur(32px) saturate(1.8)',
+                border: '1px solid rgba(255,255,255,0.45)',
                 borderRadius: '24px',
-                boxShadow: '0 8px 40px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.8)',
+                boxShadow: '0 8px 40px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -8px 20px rgba(255,255,255,0.08)',
               }}
             >
               <div style={{ fontSize: 'clamp(22px, calc(4 * var(--cvw)), 30px)', fontWeight: 'bold', color: '#fff', textShadow: '0 2px 12px rgba(0,0,0,0.2)', marginBottom: '6px' }}>
@@ -916,7 +949,7 @@ export default function SquatRhythmGame({
                 whileHover={{ scale: 1.04 }}
                 whileTap={{ scale: 0.96 }}
                 style={{
-                  width: '100%', padding: '12px 0', borderRadius: '999px',
+                  width: '100%', padding: '12px 0', borderRadius: '12px', // ⭐ 方形+圆角
                   border: '1px solid rgba(255,255,255,0.7)',
                   background: 'rgba(255,255,255,0.55)',
                   color: '#1a3a6b', fontWeight: 'bold',
@@ -997,9 +1030,11 @@ export default function SquatRhythmGame({
       {/* 教程卡：进入/读档后【始终】先教操作（达标态除外）；
           点「开始训练」/「跳过小游戏」或按 Enter/空格 开始，同时启动钢琴乐；
           卡内 ⚙ 小游戏设置可调打击音效 / 振动反馈
-          ⭐ portal 到 body + zIndex 2000：小游戏容器是 zIndex:5 的独立层叠上下文，
-          之前的 31 只在容器内生效，聊天框(根层 30)仍会盖上来 → 必须脱离容器渲染 */}
-      {createPortal(
+          ⭐ portal 到 16:9 画布 + zIndex 2000：
+          教程卡必须【留在画布内】随画布一起 scale 缩放（否则在非 16:9 屏幕上
+          会占满全屏、显示不全）。画布级 zIndex 2000 > 聊天框(30)/顶部按钮(20)，
+          故不需要脱离画布也能盖过一切。 */}
+      {canvasRoot && createPortal(
         <AnimatePresence>
           {tutorial && !finished && (
             <motion.div
@@ -1007,7 +1042,7 @@ export default function SquatRhythmGame({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               style={{
-                position: 'fixed', inset: 0, zIndex: 2000, // ⭐ 盖过聊天框(30)与一切
+                position: 'absolute', inset: 0, zIndex: 2000,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 background: 'rgba(8,20,45,0.45)',
                 backdropFilter: 'blur(8px)',
@@ -1076,7 +1111,7 @@ export default function SquatRhythmGame({
                   whileHover={{ scale: 1.04 }}
                   whileTap={{ scale: 0.96 }}
                   style={{
-                    flex: 1.4, padding: '12px 0', borderRadius: '999px',
+                    flex: 1.4, padding: '12px 0', borderRadius: '12px', // ⭐ 方形+圆角
                     border: '1px solid rgba(255,255,255,0.7)',
                     background: 'rgba(255,255,255,0.55)',
                     color: '#1a3a6b', fontWeight: 'bold',
@@ -1091,7 +1126,7 @@ export default function SquatRhythmGame({
                   whileHover={{ scale: 1.04 }}
                   whileTap={{ scale: 0.96 }}
                   style={{
-                    flex: 1, padding: '12px 0', borderRadius: '999px',
+                    flex: 1, padding: '12px 0', borderRadius: '12px', // ⭐ 方形+圆角
                     border: '1px solid rgba(255,255,255,0.5)',
                     background: 'rgba(255,255,255,0.22)',
                     color: '#fff', fontWeight: 'bold',
@@ -1109,7 +1144,8 @@ export default function SquatRhythmGame({
           </motion.div>
         )}
         </AnimatePresence>,
-        document.body,
+        // ⭐ portal 到 16:9 画布（随画布 scale 缩放）
+        canvasRoot,
       )}
     </div>
   );

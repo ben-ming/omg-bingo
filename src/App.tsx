@@ -377,19 +377,21 @@ export default function App() {
 
       {/* 对话框 */}
       {phase === 'minigame' ? (
-        /* 小游戏空聊天框：进行中保持空白，达标后显示「▶ 点击继续」 */
-        <DialogBox
-          characterId="narrator"
-          text=""
-          playerName={gameState?.playerName ?? ''}
-          onAdvance={handleMinigameContinue}
-          isWaitingChoice={false}
-          empty
-          placeholder={minigameDone ? '▶ 点击继续' : ''}
-          // ⭐ 达标后 zIndex 提到 2100 → 浮在达标弹窗遮罩(1999)之上：
-          //    弹窗遮罩不遮住聊天框，聊天框始终可见可点；进行中保持 30 不干扰教程卡(2000)
-          zIndex={minigameDone ? 2100 : 30}
-        />
+        /* ⭐ 打音游时聊天框【完全隐藏】（不占屏幕空间，底部完全让给音游，判定线距离可拉远）；
+            达标后聊天框重新出现，显示「▶ 点击继续」 */
+        minigameDone && (
+          <DialogBox
+            characterId="narrator"
+            text=""
+            playerName={gameState?.playerName ?? ''}
+            onAdvance={handleMinigameContinue}
+            isWaitingChoice={false}
+            empty
+            placeholder="▶ 点击继续"
+            // ⭐ zIndex 2100 → 浮在达标弹窗遮罩之上：聊天框始终可见可点
+            zIndex={2100}
+          />
+        )
       ) : (
         currentLine && phase === 'playing' && (
           <DialogBox
