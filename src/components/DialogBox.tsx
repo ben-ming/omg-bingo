@@ -92,7 +92,6 @@ export default function DialogBox({
             aria-label={placeholder || '聊天框'}
             style={{
               width: '100%', maxWidth: '800px',
-              height: 'clamp(140px, 26vh, 210px)',
               height: 'clamp(140px, 26dvh, 210px)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               background: 'rgba(255,255,255,0.35)',
@@ -139,7 +138,6 @@ export default function DialogBox({
         <div
           style={{
             width: '100%', maxWidth: '800px',
-            height: 'clamp(140px, 26vh, 210px)',
             height: 'clamp(140px, 26dvh, 210px)', // dvh：手机地址栏收起/弹出时实时自适应
             display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
             padding: '12px 22px',
