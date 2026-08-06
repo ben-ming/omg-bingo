@@ -19,16 +19,19 @@ interface ChoicePanelProps {
 }
 
 export default function ChoicePanel({ choices, onChoice }: ChoicePanelProps) {
+  // 选项个数 → 面板高度：避免手机上选项太多溢出（每个选项约 44px）
+  const boxH = `clamp(160px, ${Math.max(2, choices.length) * 56 + 40}px, calc(46 * var(--cvh)))`;
   return (
     <motion.div
-      style={{ position: 'absolute', bottom: '24px', left: '24px', right: '24px', display: 'flex', justifyContent: 'center' }}
+      style={{ position: 'absolute', bottom: '24px', left: 'max(10px, calc(3 * var(--cvw)))', right: 'max(10px, calc(3 * var(--cvw)))', paddingBottom: 'env(safe-area-inset-bottom, 0px)', display: 'flex', justifyContent: 'center' }}
       initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
     >
       <div style={{
-        width: '100%', maxWidth: '800px', height: '200px',
+        width: '100%', maxWidth: '800px', height: boxH,
         display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-        padding: '16px 24px',
+        minHeight: '0',
+        padding: '16px 18px',
         background: 'rgba(255,255,255,0.35)',
         backdropFilter: 'blur(20px)',
         WebkitBackdropFilter: 'blur(20px)',
@@ -37,12 +40,12 @@ export default function ChoicePanel({ choices, onChoice }: ChoicePanelProps) {
         boxShadow: '0 4px 24px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.8)',
       }}>
         <p style={{
-          color: 'rgba(0,0,0,0.35)', fontSize: '12px',
+          color: 'rgba(0,0,0,0.35)', fontSize: '12px', flexShrink: 0,
           textAlign: 'center', letterSpacing: '2px', margin: 0,
         }}>
           — 请做出选择 —
         </p>
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '8px', padding: '8px 0' }}>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '8px', padding: '8px 0', minHeight: 0, overflowY: 'auto' }}>
           {choices.map((choice, index) => (
             <motion.button
               key={index}

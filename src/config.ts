@@ -79,17 +79,16 @@ export const ENDINGS_CONFIG = {
 //     这里就要有「学校门口」这一行
 // ============================================================
 // 有图片后，按下面格式取消注释：
-  import 学校门口 from './assets/backgrounds/学校门口.jpg?url';
-  import 教室门口 from './assets/backgrounds/教室门口.jpg?url';
-  import 人群 from './assets/backgrounds/人群.jpg?url';
-  import 家 from './assets/backgrounds/家.jpg?url'; 
-  import 军训场地 from './assets/backgrounds/军训场地.jpg?url'; 
+  // import 教室门口 from './assets/backgrounds/教室门口.jpg?url';
+  // import 人群 from './assets/backgrounds/人群.jpg?url';
+  // import 家 from './assets/backgrounds/家.jpg?url'; 
+  // import 军训场地 from './assets/backgrounds/军训场地.jpg?url'; 
   export const BACKGROUNDS_CONFIG: Record<string, string> = {
-    '学校门口':学校门口,
-    '教室门口':教室门口,
-    '人群':人群,
-    '家':家,
-    '军训场地':军训场地,
+    '学校门口':'https://img.fastmirror.net/s/2026/08/06/6a749a3d89145.jpg',
+    '教室门口':'https://img.fastmirror.net/s/2026/08/06/6a749a3c63b1b.jpg',
+    '人群':'https://img.fastmirror.net/s/2026/08/06/6a749a3c1018d.jpg',
+    '家':'https://img.fastmirror.net/s/2026/08/06/6a749a3e14a63.jpg',
+    '军训场地':'https://img.fastmirror.net/s/2026/08/06/6a749a3c1018d.jpg',
 };
 // 还没有图片时，所有背景都显示默认蓝色渐变，不会报错
 

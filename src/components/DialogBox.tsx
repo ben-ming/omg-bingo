@@ -80,7 +80,7 @@ export default function DialogBox({
   if (empty) {
     return (
       <motion.div
-        style={{ position: 'absolute', bottom: 'max(10px, 2vh)', left: 'max(10px, 3vw)', right: 'max(10px, 3vw)', zIndex }}
+        style={{ position: 'absolute', bottom: 'max(10px, calc(2 * var(--cvh)))', paddingBottom: 'env(safe-area-inset-bottom, 0px)', left: 'max(10px, calc(3 * var(--cvw)))', right: 'max(10px, calc(3 * var(--cvw)))', zIndex }}
         initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
       >
@@ -92,7 +92,7 @@ export default function DialogBox({
             aria-label={placeholder || '聊天框'}
             style={{
               width: '100%', maxWidth: '800px',
-              height: 'clamp(140px, 26dvh, 210px)',
+              height: 'clamp(140px, calc(26 * var(--cvh)), 210px)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               background: 'rgba(255,255,255,0.35)',
               backdropFilter: 'blur(20px)',
@@ -105,7 +105,7 @@ export default function DialogBox({
           >
             {placeholder && (
               <span style={{
-                color: 'rgba(0,0,0,0.65)', fontSize: 'clamp(15px, 2vw, 17px)',
+                color: 'rgba(0,0,0,0.65)', fontSize: 'clamp(15px, calc(2 * var(--cvw)), 17px)',
                 letterSpacing: '1px', fontWeight: 'bold',
                 animation: placeholder.includes('继续') ? 'pulse 1.2s infinite' : undefined,
               }}>
@@ -130,7 +130,7 @@ export default function DialogBox({
 
   return (
     <motion.div
-      style={{ position: 'absolute', bottom: 'max(10px, 2vh)', left: 'max(10px, 3vw)', right: 'max(10px, 3vw)' }}
+      style={{ position: 'absolute', bottom: 'max(10px, calc(2 * var(--cvh)))', paddingBottom: 'env(safe-area-inset-bottom, 0px)', left: 'max(10px, calc(3 * var(--cvw)))', right: 'max(10px, calc(3 * var(--cvw)))' }}
       initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
     >
@@ -138,7 +138,7 @@ export default function DialogBox({
         <div
           style={{
             width: '100%', maxWidth: '800px',
-            height: 'clamp(140px, 26dvh, 210px)', // dvh：手机地址栏收起/弹出时实时自适应
+            height: 'clamp(140px, calc(26 * var(--cvh)), 210px)',
             display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
             padding: '12px 22px',
             background: 'rgba(255,255,255,0.35)',
@@ -157,14 +157,14 @@ export default function DialogBox({
           {/* 角色名：旁白显示「旁白」，OS 显示「OS」，其余显示角色名/玩家名 */}
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <div style={{
-              fontSize: 'clamp(16px, 2.2vw, 18px)', fontWeight: 'bold',
+              fontSize: 'clamp(16px, calc(2.2 * var(--cvw)), 18px)', fontWeight: 'bold',
               padding: '5px 20px', borderRadius: '999px',
               color: shownColor,
               background: `${shownColor}22`,
               border: `1px solid ${shownColor}55`,
             }}>
               {expressionText && (
-                <span style={{ marginRight: '6px', fontSize: 'clamp(13px, 1.8vw, 15px)', fontWeight: 'normal', opacity: 0.7 }}>
+                <span style={{ marginRight: '6px', fontSize: 'clamp(13px, calc(1.8 * var(--cvw)), 15px)', fontWeight: 'normal', opacity: 0.7 }}>
                   （{expressionText}）
                 </span>
               )}
@@ -177,7 +177,7 @@ export default function DialogBox({
             <p style={{
               color: 'rgba(0,0,0,0.75)',
               lineHeight: '1.8', margin: 0,
-              fontSize: isNarrator || isInner ? 'clamp(19px, 2.6vw, 22px)' : 'clamp(20px, 2.9vw, 24px)',
+              fontSize: isNarrator || isInner ? 'clamp(19px, calc(2.6 * var(--cvw)), 22px)' : 'clamp(20px, calc(2.9 * var(--cvw)), 24px)',
               textAlign: 'center',
               fontStyle: isNarrator || isInner ? 'italic' : 'normal',
               maxHeight: '100%',
@@ -200,7 +200,7 @@ export default function DialogBox({
               display: 'flex', justifyContent: 'center',
               opacity: isFinished ? 0.5 : 0.2, transition: 'opacity 0.3s',
             }}>
-              <span style={{ color: 'rgba(0,0,0,0.6)', fontSize: 'clamp(15px, 2vw, 17px)', letterSpacing: '1px' }}>
+              <span style={{ color: 'rgba(0,0,0,0.6)', fontSize: 'clamp(15px, calc(2 * var(--cvw)), 17px)', letterSpacing: '1px' }}>
                 {isFinished ? '▶ 点击继续' : '▶ 点击跳过'}
               </span>
             </div>

@@ -47,8 +47,8 @@ function hydrationColor(v: number): string {
 function StatRow({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
-      <span style={{ fontSize: 'clamp(11px, 1.8vw, 13px)', color: 'rgba(0,0,0,0.6)', flexShrink: 0 }}>{label}</span>
-      <span style={{ fontSize: 'clamp(15px, 2.4vw, 18px)', fontWeight: 'bold', color, fontVariantNumeric: 'tabular-nums' }}>
+      <span style={{ fontSize: 'clamp(11px, calc(1.8 * var(--cvw)), 13px)', color: 'rgba(0,0,0,0.6)', flexShrink: 0 }}>{label}</span>
+      <span style={{ fontSize: 'clamp(15px, calc(2.4 * var(--cvw)), 18px)', fontWeight: 'bold', color, fontVariantNumeric: 'tabular-nums' }}>
         {value}
       </span>
     </div>
@@ -77,9 +77,9 @@ export default function StatusPanel({ gameState }: StatusPanelProps) {
   return (
     <div
       style={{
-        position: 'absolute', left: 'clamp(8px, 2vw, 16px)', top: '50%', transform: 'translateY(-50%)',
+        position: 'absolute', left: 'clamp(6px, calc(1.5 * var(--cvw)), 16px)', top: '50%', transform: 'translateY(-50%)',
         zIndex: 25, display: 'flex', flexDirection: 'column', alignItems: 'flex-start',
-        maxWidth: 'min(190px, 62vw)',
+        maxWidth: 'min(165px, calc(58 * var(--cvw)))',
       }}
     >
       {/* 折叠时的小按钮 */}
@@ -95,7 +95,7 @@ export default function StatusPanel({ gameState }: StatusPanelProps) {
             WebkitBackdropFilter: 'blur(20px)',
             border: '1px solid rgba(255,255,255,0.6)',
             borderRadius: '12px',
-            fontSize: 'clamp(11px, 1.8vw, 13px)', cursor: 'pointer',
+            fontSize: 'clamp(11px, calc(1.8 * var(--cvw)), 13px)', cursor: 'pointer',
             color: 'rgba(0,0,0,0.65)',
             boxShadow: '0 2px 8px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9)',
           }}
@@ -112,9 +112,9 @@ export default function StatusPanel({ gameState }: StatusPanelProps) {
             exit={{ opacity: 0, x: -24 }}
             transition={{ duration: 0.2 }}
             style={{
-              width: 'min(190px, 62vw)',
-              maxHeight: 'min(70vh, 520px)', overflowY: 'auto',
-              padding: 'clamp(10px, 2vw, 16px) clamp(12px, 2.4vw, 18px)',
+              width: 'min(190px, calc(62 * var(--cvw)))',
+              maxHeight: 'min(calc(70 * var(--cvh)), 520px)', overflowY: 'auto',
+              padding: 'clamp(10px, calc(2 * var(--cvw)), 16px) clamp(12px, calc(2.4 * var(--cvw)), 18px)',
               background: 'rgba(255,255,255,0.5)',
               backdropFilter: 'blur(24px)',
               WebkitBackdropFilter: 'blur(24px)',
@@ -125,10 +125,10 @@ export default function StatusPanel({ gameState }: StatusPanelProps) {
           >
             {/* 标题 + 收起 */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-              <span style={{ fontSize: 'clamp(12px, 2vw, 14px)', fontWeight: 'bold', color: 'rgba(0,0,0,0.75)' }}>状态</span>
+              <span style={{ fontSize: 'clamp(12px, calc(2 * var(--cvw)), 14px)', fontWeight: 'bold', color: 'rgba(0,0,0,0.75)' }}>状态</span>
               <button
                 onClick={() => setOpen(false)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 'clamp(12px, 2vw, 14px)', color: 'rgba(0,0,0,0.4)' }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 'clamp(12px, calc(2 * var(--cvw)), 14px)', color: 'rgba(0,0,0,0.4)' }}
                 aria-label="收起"
               >
                 ✕
@@ -137,7 +137,7 @@ export default function StatusPanel({ gameState }: StatusPanelProps) {
 
             {/* ═══ 第一部分：自我状态（主角自身数值）═══ */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div style={{ fontSize: 'clamp(10px, 1.6vw, 12px)', fontWeight: 'bold', letterSpacing: '2px', color: 'rgba(0,0,0,0.35)', borderBottom: '1px solid rgba(0,0,0,0.08)', paddingBottom: '6px' }}>
+              <div style={{ fontSize: 'clamp(10px, calc(1.6 * var(--cvw)), 12px)', fontWeight: 'bold', letterSpacing: '2px', color: 'rgba(0,0,0,0.35)', borderBottom: '1px solid rgba(0,0,0,0.08)', paddingBottom: '6px' }}>
                 自我状态
               </div>
               <StatRow label="自我值" value={selfValue} color={selfColor(selfValue)} />
@@ -147,20 +147,20 @@ export default function StatusPanel({ gameState }: StatusPanelProps) {
 
             {/* ═══ 第二部分：好感度（互动过的角色）═══ */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderTop: '1px solid rgba(0,0,0,0.08)', marginTop: '14px', paddingTop: '12px' }}>
-              <div style={{ fontSize: 'clamp(10px, 1.6vw, 12px)', fontWeight: 'bold', letterSpacing: '2px', color: 'rgba(0,0,0,0.35)', borderBottom: '1px solid rgba(0,0,0,0.08)', paddingBottom: '6px' }}>
+              <div style={{ fontSize: 'clamp(10px, calc(1.6 * var(--cvw)), 12px)', fontWeight: 'bold', letterSpacing: '2px', color: 'rgba(0,0,0,0.35)', borderBottom: '1px solid rgba(0,0,0,0.08)', paddingBottom: '6px' }}>
                 好感度
               </div>
               {activeChars.length > 0 ? (
                 activeChars.map((c) => (
                   <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
-                    <span style={{ fontSize: 'clamp(11px, 1.8vw, 13px)', fontWeight: 'bold', color: c.color, flexShrink: 0 }}>{c.name}</span>
-                    <span style={{ fontSize: 'clamp(15px, 2.4vw, 18px)', fontWeight: 'bold', color: affinityColor(c.affinity), fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontSize: 'clamp(11px, calc(1.8 * var(--cvw)), 13px)', fontWeight: 'bold', color: c.color, flexShrink: 0 }}>{c.name}</span>
+                    <span style={{ fontSize: 'clamp(15px, calc(2.4 * var(--cvw)), 18px)', fontWeight: 'bold', color: affinityColor(c.affinity), fontVariantNumeric: 'tabular-nums' }}>
                       {c.affinity}
                     </span>
                   </div>
                 ))
               ) : (
-                <span style={{ fontSize: 'clamp(11px, 1.8vw, 13px)', color: 'rgba(0,0,0,0.3)' }}>暂无</span>
+                <span style={{ fontSize: 'clamp(11px, calc(1.8 * var(--cvw)), 13px)', color: 'rgba(0,0,0,0.3)' }}>暂无</span>
               )}
             </div>
           </motion.div>

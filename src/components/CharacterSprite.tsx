@@ -34,7 +34,8 @@ export default function CharacterSprite({
       {visible && (
         <motion.div
           key={`${src}-${expression}`}
-          className={`absolute bottom-[180px] ${positionClass[position]} h-[65%] flex items-end`}
+          className={`absolute ${positionClass[position]} flex items-end`}
+          style={{ bottom: 'calc(18 * var(--cvh))', height: '62%', maxHeight: 'calc(70 * var(--cvh))' }}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 20 }}

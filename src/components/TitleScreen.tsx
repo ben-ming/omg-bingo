@@ -179,14 +179,14 @@ export default function TitleScreen({ onNewGame, onLoadGame, slots, onOpenDevelo
             transition={{ duration: 0.2 }}
           >
             <div style={{ textAlign: 'center', marginBottom: '8px' }}>
-              <h1 style={{ fontSize: '48px', fontWeight: 'bold', color: 'white', marginBottom: '8px', letterSpacing: '8px', textShadow: '0 2px 16px rgba(0,0,0,0.15)' }}>
+              <h1 style={{ fontSize: 'clamp(32px, calc(9 * var(--cvw)), 48px)', fontWeight: 'bold', color: 'white', marginBottom: '8px', letterSpacing: '8px', textShadow: '0 2px 16px rgba(0,0,0,0.15)' }}>
                 秋日之交
               </h1>
               <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: '13px', letterSpacing: '6px' }}>
                 Omg! Bingo!
               </p>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '220px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(220px, calc(80 * var(--cvw)))' }}>
               <motion.button style={btnStyle} onClick={() => setPhase('nameInput')}
                 whileHover={{ scale: 1.03, background: 'rgba(255,255,255,0.55)' }} whileTap={{ scale: 0.97 }}>
                 新  游  戏
@@ -207,7 +207,7 @@ export default function TitleScreen({ onNewGame, onLoadGame, slots, onOpenDevelo
         {/* 输入名字 */}
         {phase === 'nameInput' && (
           <motion.div key="nameInput"
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px', zIndex: 10, width: '280px' }}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px', zIndex: 10, width: 'min(280px, calc(88 * var(--cvw)))' }}
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.2 }}
           >
@@ -238,7 +238,7 @@ export default function TitleScreen({ onNewGame, onLoadGame, slots, onOpenDevelo
         {/* 存档列表 */}
         {phase === 'saveList' && (
           <motion.div key="saveList"
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', zIndex: 10, width: '340px' }}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', zIndex: 10, width: 'min(340px, calc(92 * var(--cvw)))' }}
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.2 }}
           >
@@ -305,7 +305,7 @@ export default function TitleScreen({ onNewGame, onLoadGame, slots, onOpenDevelo
         {/* 存档操作 */}
         {phase === 'slotAction' && selectedSlot !== null && currentSlotData && (
           <motion.div key="slotAction"
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', zIndex: 10, width: '300px' }}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', zIndex: 10, width: 'min(300px, calc(92 * var(--cvw)))' }}
             initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.2 }}
           >
@@ -362,7 +362,7 @@ export default function TitleScreen({ onNewGame, onLoadGame, slots, onOpenDevelo
         {/* 重命名 */}
         {phase === 'renaming' && selectedSlot !== null && (
           <motion.div key="renaming"
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', zIndex: 10, width: '280px' }}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', zIndex: 10, width: 'min(280px, calc(88 * var(--cvw)))' }}
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.2 }}
           >
@@ -392,7 +392,7 @@ export default function TitleScreen({ onNewGame, onLoadGame, slots, onOpenDevelo
         {/* 迁移码展示 */}
         {phase === 'exportCode' && (
           <motion.div key="exportCode"
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', zIndex: 10, width: '320px' }}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', zIndex: 10, width: 'min(320px, calc(92 * var(--cvw)))' }}
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.2 }}
           >
@@ -419,7 +419,7 @@ export default function TitleScreen({ onNewGame, onLoadGame, slots, onOpenDevelo
         {/* 迁移码导入 */}
         {phase === 'importCode' && (
           <motion.div key="importCode"
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', zIndex: 10, width: '320px' }}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', zIndex: 10, width: 'min(320px, calc(92 * var(--cvw)))' }}
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.2 }}
           >

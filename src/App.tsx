@@ -201,8 +201,9 @@ export default function App() {
 
   // 开发者板块
   if (phase === 'developer') {
+    // 100% = 填满外层 16:9 画布（强制横屏适配层），不用视口单位，跨设备尺寸一致
     return (
-      <div style={{ width: '100vw', height: '100vh', overflow: 'hidden' }}>
+      <div style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
         <DeveloperMode onBack={() => setPhase('title')} />
       </div>
     );
@@ -211,7 +212,7 @@ export default function App() {
   // 标题页
   if (phase === 'title') {
     return (
-      <div style={{ width: '100vw', height: '100vh', overflow: 'hidden' }}>
+      <div style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
         <TitleScreen
           onNewGame={startNewGame}
           onLoadGame={loadGame}
@@ -226,7 +227,7 @@ export default function App() {
   if (phase === 'ending') {
     return (
       <div style={{
-        width: '100vw', height: '100vh', overflow: 'hidden',
+        width: '100%', height: '100%', overflow: 'hidden',
         background: 'linear-gradient(to bottom, #0391fd 0%, #3bb1ff 60%, #0391fd 100%)',
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '24px',
       }}>
@@ -260,7 +261,7 @@ export default function App() {
 
   // 游戏主界面（小游戏时也走这里：剧本 UI 完整保留，小游戏叠加上去）
   return (
-    <div style={{ width: '100vw', height: '100vh', overflow: 'hidden', position: 'relative' }}>
+    <div style={{ width: '100%', height: '100%', overflow: 'hidden', position: 'relative' }}>
       {/* 背景（图片从 config.ts 的 BACKGROUNDS_CONFIG 配置，没图就显示蓝色渐变）*/}
       <Background src={backgroundUrl} />
 
@@ -273,7 +274,7 @@ export default function App() {
       {gameState && <StatusPanel gameState={gameState} />}
 
       {/* 顶部按钮 */}
-      <div style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', gap: '8px', zIndex: 20 }}>
+      <div style={{ position: 'absolute', top: 'calc(8px + env(safe-area-inset-top, 0px))', right: 'calc(8px + env(safe-area-inset-right, 0px))', display: 'flex', flexWrap: 'wrap', gap: '8px', zIndex: 20, justifyContent: 'flex-end' }}>
         {[
           { label: '存档 S', onClick: handleQuickSave },
           { label: '存档列表 L', onClick: () => setPhase('loading') },
@@ -306,7 +307,7 @@ export default function App() {
         {saveToast && (
           <motion.div
             style={{
-              position: 'absolute', top: '52px', right: '16px', zIndex: 30,
+              position: 'absolute', top: 'calc(52px + env(safe-area-inset-top, 0px))', right: '16px', zIndex: 30,
               background: 'rgba(255,255,255,0.08)',
               backdropFilter: 'blur(40px) saturate(200%) brightness(1.1)',
               WebkitBackdropFilter: 'blur(40px) saturate(200%) brightness(1.1)',
