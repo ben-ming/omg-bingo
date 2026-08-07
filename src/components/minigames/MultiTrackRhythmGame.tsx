@@ -44,6 +44,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import type { MinigameDef, MinigameRuntime } from '../../types/game';
 import { PianoPlayer } from './pianoPlayer';
+import { isCompatMode } from '../../utils/compatMode';
 
 interface MultiTrackRhythmGameProps {
   def: MinigameDef;
@@ -336,14 +337,19 @@ export default function MultiTrackRhythmGame({
   // 打击特效：完美=青色扩散环+星屑；良=淡青小环；MISS=弱化淡红✗（无打击音）
   const addBurst = useCallback((lane: number, y: number, kind: 'perfect' | 'good' | 'miss', lineY?: number) => {
     const id = ++burstIdRef.current;
-    const particles = Array.from({ length: kind === 'perfect' ? 6 : kind === 'good' ? 3 : 0 }, () => ({
-      dx: (Math.random() * 2 - 1) * 62,
-      dy: (Math.random() * 2 - 1) * 62 - 10,
-    }));
+    const compat = isCompatMode(); // 🛡️ 兼容模式：关粒子、降特效并发
+    const particles = compat
+      ? []
+      : Array.from({ length: kind === 'perfect' ? 6 : kind === 'good' ? 3 : 0 }, () => ({
+          dx: (Math.random() * 2 - 1) * 62,
+          dy: (Math.random() * 2 - 1) * 62 - 10,
+        }));
     setBursts((list) => {
-      // ⭐ 并发上限：快速多指连打时不堆积动画元素（超限丢最旧的），减渲染风暴
+      // ⭐ 并发上限：快速多指连打时不堆积动画元素（超限丢最旧的），减渲染风暴；
+      //   🛡️ 兼容模式降到 4 条，进一步减合成压力
+      const MAX = compat ? 4 : 12;
       const next = [...list, { id, x: laneCenterPxRef.current[lane], y, kind, lineY, particles }];
-      return next.length > 12 ? next.slice(next.length - 12) : next;
+      return next.length > MAX ? next.slice(next.length - MAX) : next;
     });
     setTimeout(() => setBursts((list) => list.filter((b) => b.id !== id)), 600);
   }, []);
@@ -745,6 +751,9 @@ export default function MultiTrackRhythmGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 🛡️ 兼容模式：关闭白色核心 / 判定线闪光 / 粒子（仅保留扩散环 + 判定浮字），进一步减合成压力
+  const compat = isCompatMode();
+
   return (
     <div
       ref={containerRef}
@@ -891,7 +900,7 @@ export default function MultiTrackRhythmGame({
         />
       ))}
       {/* 💫 判定线闪光（仿 Phigros）：命中瞬间整条判定线横向扩散亮光（纯 CSS 动画） */}
-      {bursts.filter((b) => b.kind !== 'miss' && b.lineY != null).map((b) => (
+      {!compat && bursts.filter((b) => b.kind !== 'miss' && b.lineY != null).map((b) => (
         <div
           key={`flash-${b.id}`}
           className="fx-flash"
@@ -903,7 +912,7 @@ export default function MultiTrackRhythmGame({
           }}
         />
       ))}
-      {bursts.filter((b) => b.kind === 'perfect').map((b) => (
+      {!compat && bursts.filter((b) => b.kind === 'perfect').map((b) => (
         <div
           key={`core-${b.id}`}
           className="fx-core"
@@ -915,7 +924,7 @@ export default function MultiTrackRhythmGame({
           }}
         />
       ))}
-      {bursts.filter((b) => b.kind === 'perfect').map((b) =>
+      {!compat && bursts.filter((b) => b.kind === 'perfect').map((b) =>
         b.particles.map((p, i) => (
           <div
             key={`p-${b.id}-${i}`}

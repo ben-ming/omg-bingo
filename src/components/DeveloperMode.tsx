@@ -15,9 +15,10 @@
 // 手机用备忘录、电脑用记事本都能写。
 // ============================================================
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import type { CSSProperties, ReactNode } from 'react';
+import { isCompatMode, setCompatEnabled, subscribeCompat } from '../utils/compatMode';
 
 interface DeveloperModeProps {
   onBack: () => void;
@@ -959,6 +960,17 @@ git push`}</CodeBlock>
 
 export default function DeveloperMode({ onBack }: DeveloperModeProps) {
   const [tab, setTab] = useState<'contrib' | 'owner' | 'prompt'>('contrib');
+  // 🛡️ 兼容模式手动开关：自动检测到 WebView/套壳时默认开启，这里可随时手动开/关
+  const [compatOn, setCompatOn] = useState<boolean>(() => isCompatMode());
+
+  // 监听兼容模式变化（外部/URL 变化时同步 UI）
+  useEffect(() => subscribeCompat(() => setCompatOn(isCompatMode())), []);
+
+  const toggleCompat = () => {
+    const next = !compatOn;
+    setCompatEnabled(next);
+    setCompatOn(next); // 立即反馈 UI
+  };
 
   return (
     <div style={screen}>
@@ -990,7 +1002,25 @@ export default function DeveloperMode({ onBack }: DeveloperModeProps) {
             📋 语法检查提示词
           </motion.button>
         </div>
-        <div style={{ marginLeft: 'auto' }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <motion.button
+            onClick={toggleCompat}
+            whileTap={{ scale: 0.95 }}
+            title="🛡️ 兼容模式：关闭玻璃模糊特效 + 降低音游粒子特效，规避部分安卓浏览器/WebView 的局部黑屏、内容扩散、渲染异常。可随时开关（会记住）。"
+            style={{
+              padding: '8px 14px',
+              background: compatOn ? 'rgba(34,197,94,0.35)' : 'rgba(255,255,255,0.3)',
+              color: compatOn ? 'rgba(255,255,255,0.98)' : 'rgba(0,0,0,0.7)',
+              border: `1px solid ${compatOn ? 'rgba(34,197,94,0.6)' : 'rgba(255,255,255,0.5)'}`,
+              borderRadius: 10,
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
+            }}
+          >
+            {compatOn ? '🛡️ 兼容模式：开' : '🛡️ 兼容模式：关'}
+          </motion.button>
           <motion.button style={backBtn} onClick={onBack} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
             ← 返回标题
           </motion.button>

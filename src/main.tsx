@@ -12,6 +12,8 @@
 import { StrictMode, useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+// 🛡️ 兼容模式：模块加载即检测并给 <html> 加 .compat 类（配合 index.html 内联脚本首帧生效）
+import './utils/compatMode';
 import App from './App';
 
 // ════════════════════════════════════════════════════════

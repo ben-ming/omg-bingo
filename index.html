@@ -11,6 +11,28 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#0391fd" />
     <title>秋日之交</title>
+
+    <!-- ⚡ 兼容模式：在 React 挂载前先检测并给 <html> 加 .compat 类，
+         规避部分安卓 WebView/国产浏览器 的合成层 bug（局部黑屏 / 内容扩散）。
+         逻辑与 src/utils/compatMode.ts 保持一致。
+         优先级：URL ?compat=1/0 > localStorage 手动开关 > 自动检测(安卓+套壳/WebView) -->
+    <script>
+      (function () {
+        try {
+          var ua = navigator.userAgent;
+          var isAndroid = /Android/i.test(ua);
+          var urlV = new URLSearchParams(location.search).get('compat');
+          var stored = localStorage.getItem('omg-bingo-compat-mode');
+          var on = false;
+          if (urlV === '1') on = true;
+          else if (urlV === '0') on = false;
+          else if (stored === '1') on = true;
+          else if (stored === '0') on = false;
+          else if (isAndroid && /(wv|WebView|MicroMessenger|TBS|X5|HUAWEI|OPPO|vivo|XiaoMi|MiuiBrowser|Redmi|honor|baiduboxapp|UCBrowser|Quark|SamsungBrowser)/i.test(ua)) on = true;
+          if (on) document.documentElement.className += ' compat';
+        } catch (e) { /* 静默失败，不影响游戏 */ }
+      })();
+    </script>
   </head>
   <body style="background-color:#05080f">
     <div id="root"></div>

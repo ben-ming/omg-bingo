@@ -117,12 +117,11 @@ html, body, #root {
   flex-shrink: 0;
   transform-origin: center;
   overflow: hidden;
-  border-radius: 3px;
-  box-shadow: 0 0 120px rgba(0, 0, 0, 0.75);
   background: #000;
-  /* ⭐ 常驻合成层：transform 缩放由 JS 直写，配合 will-change 让画布稳定独立合成，
-     避免打歌高频动画时画布合成层被反复重建 → 减闪黑 */
-  will-change: transform;
+  /* ⭐ 已去掉 will-change / box-shadow / border-radius：
+     部分安卓 WebView/国产浏览器 在「大元素强制合成层 + 大阴影 + 圆角裁切」组合下
+     会触发 GPU 合成层 bug → 局部黑屏 + 元素内容扩散/渗出。
+     画布是直角深色矩形，去阴影/圆角视觉几乎无差别，但稳定性大幅提升。 */
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -191,4 +190,28 @@ html, body, #root {
 .fx-x {
   animation: fx-x 0.3s ease-out forwards;
   will-change: transform, opacity;
+}
+
+/* ═══════════════════════════════════════════════════════
+   🛡️ 兼容模式（.compat）—— 规避部分安卓 WebView/国产浏览器的合成层 bug
+
+   触发场景：局部黑屏、元素内容扩散/渗出、玻璃模糊渲染异常。
+   开启方式：URL ?compat=1 / 开发者菜单手动开关 / 自动检测（安卓+套壳）。
+   效果：
+     1. 关闭所有 backdrop-filter（玻璃模糊）→ 避免整屏重光栅 / blur 渲染 bug
+     2. 把原本依赖玻璃模糊的“液态玻璃”元素统一降级为【深色实底 + 白字】，
+        保证关掉模糊后依然清晰可读（用 !important 压过内联样式）
+   正常浏览器（桌面 Chrome / iOS Safari）不受影响，视觉完全不变。
+   ═══════════════════════════════════════════════════════ */
+.compat * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 降级：带玻璃模糊的元素 → 深色实底 + 白字 + 浅边框（兼容模式专用，可读优先） */
+.compat *[style*="backdrop-filter"],
+.compat *[style*="backdropFilter"] {
+  background: rgba(16, 42, 80, 0.9) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
 }
