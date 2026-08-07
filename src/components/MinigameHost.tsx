@@ -19,6 +19,7 @@ import type { ComponentType } from 'react';
 import { loadMinigame } from '../data/minigameLoader';
 import type { MinigameDef, MinigameCall, MinigameRuntime } from '../types/game';
 import SquatRhythmGame from './minigames/SquatRhythmGame';
+import MultiTrackRhythmGame from './minigames/MultiTrackRhythmGame';
 
 // ⭐ 小游戏注册表：名字（或前缀）→ 组件
 // 谱面名字以该前缀开头即可命中（如 蹲起音游 → SquatRhythmGame）
@@ -36,6 +37,7 @@ const MINIGAME_COMPONENTS: Record<
   }>
 > = {
   '蹲起音游': SquatRhythmGame,
+  '多轨音游': MultiTrackRhythmGame,
 };
 
 // ⚠️ 小游戏宿主是纯展示组件：所有状态由 App 通过 props 传入，

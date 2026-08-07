@@ -26,6 +26,7 @@
 // 暂停：顶栏 ⏸ 按钮 或按 P / Esc（音符冻结、音乐暂停）
 // 教学：进入后【始终】先显示【操作说明】教程卡（首次进入、读档回来都会显示，
 //       仅达标态除外），点「开始训练」才开玩（也可直接「跳过小游戏」结束本轮）；
+//       ⭐ 弹出后 1 秒内防误触（按钮灰显，Enter/空格 忽略），避免刚弹出就被不小心关掉；
 //       卡内带 ⚙ 小游戏设置
 //       （打击音效 / 振动反馈开关，localStorage 记忆）
 //       （同时解锁音频 → 启动钢琴 BGM，Web Audio 合成，无需素材文件）
@@ -202,6 +203,7 @@ export default function SquatRhythmGame({
   const pianoRef = useRef<PianoPlayer | null>(null);
   const startedRef = useRef(false);
   const tutorialRef = useRef(true);
+  const tutorialLockedRef = useRef(true); // 🔒 教程卡弹出后 1 秒防误触（刚弹出瞬间忽略 Enter/空格/按钮）
   const initializedRef = useRef(false);
   const pausedRef = useRef(false);
   const pianoStartedRef = useRef(false);
@@ -217,6 +219,15 @@ export default function SquatRhythmGame({
     setCanvasRoot(document.querySelector('.landscape-canvas'));
   }, []);
 
+  // 🔒 教程卡防误触：弹出后 1 秒内锁定，禁止 Enter/空格/点按钮直接关掉
+  useEffect(() => {
+    const t = setTimeout(() => {
+      tutorialLockedRef.current = false;
+      setTutorialLocked(false);
+    }, 1000);
+    return () => clearTimeout(t);
+  }, []);
+
   // 渲染用 state
   const [score, setScore] = useState(0);
   const [noteY, setNoteY] = useState(0);
@@ -226,6 +237,7 @@ export default function SquatRhythmGame({
   const [finished, setFinished] = useState(false);
   const [skipped, setSkipped] = useState(false); // 跳过小游戏：达标弹窗显示「已跳过」
   const [tutorial, setTutorial] = useState(true);
+  const [tutorialLocked, setTutorialLocked] = useState(true); // 🔒 教程卡弹出后 1 秒内锁定（按钮灰显+防误触）
   const [started, setStarted] = useState(false);
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -405,6 +417,7 @@ export default function SquatRhythmGame({
 
   // 开始训练：关教程、解锁音频、启动钢琴 BGM（BPM 已按音符飞行时间对齐）
   const startGame = useCallback(() => {
+    if (tutorialLockedRef.current) return; // 🔒 弹出后 1 秒内防误触，忽略
     setTutorial(false);
     tutorialRef.current = false;
     setStarted(true);
@@ -417,6 +430,7 @@ export default function SquatRhythmGame({
   // ⭐ 跳过小游戏：不玩了直接结束本轮 → 走与达标相同的完成流程，
   //    聊天框变「▶ 点击继续」，点一下即进入剧本下一场（不拿分）
   const skipGame = useCallback(() => {
+    if (tutorialLockedRef.current) return; // 🔒 弹出后 1 秒内防误触，忽略
     const s = stateRef.current;
     if (s.finished) return;
     setTutorial(false);
@@ -496,10 +510,10 @@ export default function SquatRhythmGame({
     window.addEventListener('resize', measure);
 
     const onKeyDown = (e: KeyboardEvent) => {
-      // 教程阶段：Enter / 空格 开始训练
+      // 教程阶段：Enter / 空格 开始训练（弹出后 1 秒内防误触，锁定期间忽略）
       if (tutorialRef.current && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
-        startGame();
+        if (!tutorialLockedRef.current) startGame();
         return;
       }
       // 游戏阶段：P / Esc 暂停，↑ ↓ 判定
@@ -1152,37 +1166,45 @@ export default function SquatRhythmGame({
               <div style={{ marginTop: '20px', display: 'flex', gap: '10px' }}>
                 <motion.button
                   onClick={(e) => { e.stopPropagation(); startGame(); }}
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.96 }}
+                  whileHover={tutorialLocked ? undefined : { scale: 1.04 }}
+                  whileTap={tutorialLocked ? undefined : { scale: 0.96 }}
+                  disabled={tutorialLocked}
                   style={{
                     flex: 1.4, padding: '12px 0', borderRadius: '12px', // ⭐ 方形+圆角
                     border: '1px solid rgba(255,255,255,0.7)',
                     background: 'rgba(255,255,255,0.55)',
                     color: '#1a3a6b', fontWeight: 'bold',
-                    fontSize: 'clamp(15px, calc(2.4 * var(--cvw)), 17px)', cursor: 'pointer',
+                    fontSize: 'clamp(15px, calc(2.4 * var(--cvw)), 17px)',
+                    cursor: tutorialLocked ? 'not-allowed' : 'pointer',
+                    opacity: tutorialLocked ? 0.55 : 1,
                     boxShadow: '0 4px 18px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.9)',
                   }}
                 >
-                  开始训练 ▶
+                  {tutorialLocked ? '🔒 即将就绪…' : '开始训练 ▶'}
                 </motion.button>
                 <motion.button
                   onClick={(e) => { e.stopPropagation(); skipGame(); }}
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.96 }}
+                  whileHover={tutorialLocked ? undefined : { scale: 1.04 }}
+                  whileTap={tutorialLocked ? undefined : { scale: 0.96 }}
+                  disabled={tutorialLocked}
                   style={{
                     flex: 1, padding: '12px 0', borderRadius: '12px', // ⭐ 方形+圆角
                     border: '1px solid rgba(255,255,255,0.5)',
                     background: 'rgba(255,255,255,0.22)',
                     color: '#fff', fontWeight: 'bold',
-                    fontSize: 'clamp(14px, calc(2.2 * var(--cvw)), 16px)', cursor: 'pointer',
+                    fontSize: 'clamp(14px, calc(2.2 * var(--cvw)), 16px)',
+                    cursor: tutorialLocked ? 'not-allowed' : 'pointer',
+                    opacity: tutorialLocked ? 0.55 : 1,
                     boxShadow: '0 4px 14px rgba(0,0,0,0.12)',
                   }}
                 >
-                  跳过小游戏 ⏭
+                  {tutorialLocked ? '🔒 即将就绪…' : '跳过小游戏 ⏭'}
                 </motion.button>
               </div>
               <div style={{ textAlign: 'center', marginTop: '10px', fontSize: '12px', opacity: 0.7 }}>
-                （Enter / 空格 开始 · P / Esc 暂停 · 手机端有振动反馈 · 音乐可静音 · 打击音效/振动可关）
+                {tutorialLocked
+                  ? '🔒 弹窗 1 秒内防误触，马上就能开始…'
+                  : '（Enter / 空格 开始 · P / Esc 暂停 · 手机端有振动反馈 · 音乐可静音 · 打击音效/振动可关）'}
               </div>
             </motion.div>
           </motion.div>

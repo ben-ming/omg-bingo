@@ -112,6 +112,8 @@ export interface MinigameRuntime {
   finished: boolean;                // 是否已达标（达标后等玩家点聊天框继续）
   completed: boolean;               // 达标通知是否已发出（防重复）
   resolvedNextScene?: string;       // 达标时记录实际出口场景（读档后恢复「▶ 点击继续」用）
+  data?: string;                    // ⭐ 小游戏通用存档数据（JSON 字符串，如多轨音游的音符列表；
+                                    //    旧存档没有该字段，读档时自动兼容忽略）
 }
 
 // 游戏状态
