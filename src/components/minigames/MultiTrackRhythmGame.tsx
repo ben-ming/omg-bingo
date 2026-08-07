@@ -7,15 +7,16 @@
 //   - 4 条竖直轨道（D / F / J / K；触屏直接点下方轨道区域）
 //   - 音符从屏幕顶部一路下落，到【判定线】（约 78% 高度）时按键
 //   - 【点按音符】：
-//       ✅ 贴线 ±34px 内按中 → 完美 +2 分（青色扩散环 + 清脆打击音）
-//       ✅ 离线 ±70px 内按中 → 良   +1 分（淡青小环 + 打击音）
+//       ✅ 贴线 ±42px 内按中 → 完美 +2 分（青色扩散环 + 判定线闪光 + 清脆打击音）
+//       ✅ 离线 ±88px 内按中 → 良   +1 分（淡青小环 + 闪光）
 //       ⚠️ 判定窗口内没有音符就按（太早按）→ 直接 MISS（扣分，不消耗音符）
 //       ⚠️ 音符落过判定线没按 → MISS
-//   - 【长按音符】（约 30% 概率出现）：【头部】到判定线时按住不放
+//       💫 命中后音符【不消失】→ 继续下坠并淡出（仿 Phigros 判定后音符穿过判定线）
+//   - 【长按音符】（约 18% 概率出现，长度随机 0.4~1.6 秒）：【头部】到判定线时按住不放
 //       （提前一点点在宽容范围内允许），一直按到【尾部】到判定线 → +2 分；
 //       中途松手 / 没按住 = MISS
 //   - 分数最低 0：扣分不会把分数扣成负数；积分 ≥ targetScore → 本轮达标
-//   - 音符按节拍生成（约每 0.5 秒一个，≈120BPM），随机落向 4 轨、
+//   - 音符按节拍生成（约每 0.7 秒一个），随机落向 4 轨、
 //     尽量不与上一枚同轨（避免连续同轨难按），偶尔出长按
 //   - 打击音效仿 Phigros：短促清脆"嗒"，MISS 无打击音
 //
@@ -55,14 +56,25 @@ interface MultiTrackRhythmGameProps {
   onProgress?: (progress: Partial<MinigameRuntime>) => void; // 进度回写（存档用）
 }
 
-// 轨道布局（百分比）
+// 音符尺寸（px）
+const TAP_W = 72;           // ⭐ 点按音符宽（px）——矮方形（宽 > 高）
+const TAP_H = 34;           // ⭐ 点按音符高（px）——矮方形
+const HOLD_W = 62;          // ⭐ 长按音符宽（px）——高方形（窄而高），高度=按住时长行程
+const HOLD_MIN_SEC = 0.4;   // ⭐ 长按音符最短长度（秒，随机）
+const HOLD_MAX_SEC = 1.6;   // ⭐ 长按音符最长长度（秒，随机）
+const SPEED_FACTOR = 0.72;  // ⭐ 下落速度整体放慢（约 7 折，更易上手）
+
+// 轨道布局：⭐ 轨道与音符一样大（单轨宽 = 点按音符宽 TAP_W = 72px），4 轨紧凑居中
 const LANES = 4;
 const KEY_LABELS = ['D', 'F', 'J', 'K'];
-const LANE_LEFT = 8;        // 轨道区左边界（%）——整体向中收拢，左右各留 8% 边距
-const LANE_W = 21;          // 单轨宽度（%）
-const laneCenterPct = (i: number) => LANE_LEFT + i * LANE_W + LANE_W / 2;
-const NOTE_W_PCT = LANE_W * 0.36; // 音符宽度（% 容器宽，约占轨宽三成六，更小巧）
-const SPEED_FACTOR = 0.72;  // ⭐ 下落速度整体放慢（约 7 折，更易上手）
+const CANVAS_W_PX = 1280;   // 16:9 画布逻辑宽（固定，见 index.css：1% = 12.8px）
+const TRACK_W_PX = TAP_W;   // 单轨宽 = 音符宽（轨道与音符同宽）
+const TRACK_GAP_PX = 30;    // 相邻轨道间距（px）
+const TRACK_BLOCK_W_PX = LANES * TRACK_W_PX + (LANES - 1) * TRACK_GAP_PX; // 整组宽（px）
+// 轨道 i 中心（%）：整组水平居中（组宽 ≈ 30%，比之前 68% 小很多）
+const laneCenterPct = (i: number) =>
+  50 - (TRACK_BLOCK_W_PX / 2 / CANVAS_W_PX) * 100
+  + ((i * (TRACK_W_PX + TRACK_GAP_PX) + TRACK_W_PX / 2) / CANVAS_W_PX) * 100;
 
 // 判定参数
 const JUDGE_PCT = 0.78;     // 判定线高度比例（打音游时聊天框隐藏，底部空间释放）
@@ -80,6 +92,8 @@ interface MTNote {
   y: number;           // 头部 y（px，相对容器）
   len: number;         // 长按长度（px），点按=0
   holdHeld: boolean;   // 长按：是否正在正确按住
+  hit: boolean;        // 💫 已命中：不删除，继续下坠并淡出（仿 Phigros 判定后穿过判定线）
+  missed: boolean;     // 💫 已 MISS：同样下坠淡出
 }
 
 // 液态玻璃卡片（与 DialogBox / TitleScreen / 蹲起音游同款设计语言）
@@ -120,7 +134,7 @@ const holdStyle = (held: boolean) => ({
 });
 
 interface FloatItem { id: number; text: string; color: string; x: number; y: number }
-interface BurstItem { id: number; x: number; y: number; kind: 'perfect' | 'good' | 'miss'; particles: { dx: number; dy: number }[] }
+interface BurstItem { id: number; x: number; y: number; kind: 'perfect' | 'good' | 'miss'; lineY?: number; particles: { dx: number; dy: number }[] }
 
 // 小游戏设置（教程卡内 ⚙ 调整，localStorage 记忆）
 interface MiniSettings { sfx: boolean; vibe: boolean }
@@ -192,10 +206,11 @@ const Note = memo(function Note({ n, registerEl }: { n: MTNote; registerEl: (id:
         position: 'absolute',
         left: `${laneCenterPct(n.lane)}%`,
         top: 0,
-        width: `${NOTE_W_PCT}%`,
+        width: n.type === 'hold' ? HOLD_W : TAP_W, // ⭐ 方形：tap=矮方形；hold=高方形
+        height: n.type === 'hold' ? Math.max(TAP_H, n.len) : TAP_H,
         transform: `translate(-50%, ${n.y}px)`,
         zIndex: 4, pointerEvents: 'none',
-        borderRadius: n.type === 'hold' ? '999px' : '50%', // ⭐ tap=正圆；hold=圆头长条（胶囊）
+        borderRadius: '8px', // ⭐ 方形（小圆角）：tap=矮方形；hold=高方形
         background: n.type === 'hold'
           ? 'linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05))'
           : 'linear-gradient(135deg, rgba(255,255,255,0.8), rgba(255,255,255,0.42))',
@@ -203,8 +218,6 @@ const Note = memo(function Note({ n, registerEl }: { n: MTNote; registerEl: (id:
         boxShadow: n.type === 'hold'
           ? '0 3px 14px rgba(0,0,0,0.12), 0 0 16px rgba(79,195,247,0.2), inset 0 1px 4px rgba(255,255,255,0.28)'
           : '0 4px 14px rgba(0,0,0,0.15), inset 0 2px 5px rgba(255,255,255,0.9)',
-        height: n.type === 'hold' ? Math.max(24, n.len) : undefined,
-        aspectRatio: n.type === 'tap' ? '1 / 1' : undefined,
       }}
     />
   );
@@ -240,6 +253,7 @@ export default function MultiTrackRhythmGame({
   // 几何引用（measure 时更新）
   const lineYRef = useRef(0);
   const laneCenterPxRef = useRef<number[]>([0, 0, 0, 0]);
+  const containerHRef = useRef(0); // 💫 容器高度：已判定音符下坠淡出后移除的阈值
 
   const rafRef = useRef(0);
   const pianoRef = useRef<PianoPlayer | null>(null);
@@ -319,13 +333,13 @@ export default function MultiTrackRhythmGame({
   }, []);
 
   // 打击特效：完美=青色扩散环+星屑；良=淡青小环；MISS=弱化淡红✗（无打击音）
-  const addBurst = useCallback((lane: number, y: number, kind: 'perfect' | 'good' | 'miss') => {
+  const addBurst = useCallback((lane: number, y: number, kind: 'perfect' | 'good' | 'miss', lineY?: number) => {
     const id = ++burstIdRef.current;
-    const particles = Array.from({ length: kind === 'perfect' ? 5 : kind === 'good' ? 3 : 0 }, () => ({
+    const particles = Array.from({ length: kind === 'perfect' ? 6 : kind === 'good' ? 3 : 0 }, () => ({
       dx: (Math.random() * 2 - 1) * 62,
       dy: (Math.random() * 2 - 1) * 62 - 10,
     }));
-    setBursts((list) => [...list, { id, x: laneCenterPxRef.current[lane], y, kind, particles }]);
+    setBursts((list) => [...list, { id, x: laneCenterPxRef.current[lane], y, kind, lineY, particles }]);
     setTimeout(() => setBursts((list) => list.filter((b) => b.id !== id)), 600);
   }, []);
 
@@ -362,7 +376,7 @@ export default function MultiTrackRhythmGame({
     const s = stateRef.current;
     s.combo = 0;
     setCombo(0);
-    addBurst(lane, y, 'miss');
+    addBurst(lane, y, 'miss', lineYRef.current);
     if (settingsRef.current.vibe) vibrate([25, 40, 25]);
     if (penalty > 0) {
       if (s.score > 0) {
@@ -388,7 +402,7 @@ export default function MultiTrackRhythmGame({
     setCombo(s.combo);
     setMaxCombo(s.maxCombo);
     addFloat(kind === 'perfect' ? '+2' : '+1', kind === 'perfect' ? '#4FC3F7' : '#9CCC65', lane, y);
-    addBurst(lane, y, kind);
+    addBurst(lane, y, kind, lineYRef.current);
     if (settingsRef.current.sfx) pianoRef.current?.hitSound();
     if (settingsRef.current.vibe) vibrate(s.combo >= 8 ? [10, 25, 10] : [8]);
     pushProgress();
@@ -407,8 +421,10 @@ export default function MultiTrackRhythmGame({
     }
     s.lastLane = lane;
     const isHold = Math.random() < HOLD_CHANCE;
-    const len = isHold ? Math.max(60, Math.round((speed || 420) * SPEED_FACTOR * 0.5)) : 0; // ≈半秒长按（随减速匹配）
-    s.notes.push({ id: ++s.noteId, lane, type: isHold ? 'hold' : 'tap', y: -40, len, holdHeld: false });
+    // ⭐ 长按长度【随机】：0.4~1.6 秒的行程（随减速匹配），不再固定半秒
+    const holdSec = HOLD_MIN_SEC + Math.random() * (HOLD_MAX_SEC - HOLD_MIN_SEC);
+    const len = isHold ? Math.max(48, Math.round((speed || 420) * SPEED_FACTOR * holdSec)) : 0;
+    s.notes.push({ id: ++s.noteId, lane, type: isHold ? 'hold' : 'tap', y: -40, len, holdHeld: false, hit: false, missed: false });
   }, [speed]);
 
   // 尝试按中一轨：D/F/J/K 或触屏轨道
@@ -423,14 +439,14 @@ export default function MultiTrackRhythmGame({
     let best: MTNote | null = null;
     let bestDist = Infinity;
     for (const n of s.notes) {
-      if (n.lane !== lane || n.type !== 'tap') continue;
+      if (n.lane !== lane || n.type !== 'tap' || n.hit || n.missed) continue;
       const dist = Math.abs(n.y - line);
       if (dist <= GOOD_ZONE && dist < bestDist) { best = n; bestDist = dist; }
     }
 
     // 这一轨是否有长按音符的头部即将到线（宽容提前范围内）→ 由主循环接管开始长按
     const upcomingHold = s.notes.some(
-      (n) => n.lane === lane && n.type === 'hold' && n.y >= line - HOLD_EARLY_GRACE - 20 && n.y <= line + 10
+      (n) => n.lane === lane && n.type === 'hold' && !n.hit && !n.missed && n.y >= line - HOLD_EARLY_GRACE - 20 && n.y <= line + 10
     );
 
     if (best) {
@@ -439,7 +455,7 @@ export default function MultiTrackRhythmGame({
       } else {
         addHit(lane, best.y, 1, 'good');
       }
-      s.notes = s.notes.filter((n) => n !== best); // 已按中，移除
+      best.hit = true; // 💫 命中后【不删除】：继续下坠 + 淡出（仿 Phigros 判定后音符穿过判定线）
       pushProgress();
     } else if (!upcomingHold) {
       doMiss(lane, line); // 窗口内没有可按的音符（太早/空按）→ MISS
@@ -518,6 +534,7 @@ export default function MultiTrackRhythmGame({
     const w = el.clientWidth;
     const h = el.clientHeight;
     lineYRef.current = h * JUDGE_PCT;
+    containerHRef.current = h;
     for (let i = 0; i < LANES; i++) {
       laneCenterPxRef.current[i] = (laneCenterPct(i) / 100) * w;
     }
@@ -613,27 +630,36 @@ export default function MultiTrackRhythmGame({
 
         // 下落 + 判定
         const removeIds = new Set<number>();
+        const h = containerHRef.current;
         for (const n of s.notes) {
-          n.y += spd * dt;
           const head = n.y;
           const tail = n.y + n.len;
 
+          // 💫 已判定（命中/MISS）音符：不再参与判定，加速下坠 + 淡出，落到屏幕外后移除
+          if (n.hit || n.missed) {
+            n.y += spd * 6 * dt;
+            if (n.y > h + 140) removeIds.add(n.id);
+            continue;
+          }
+
+          n.y += spd * dt;
+
           if (n.type === 'tap') {
-            // 落过判定线（超出良窗口）没按 → MISS
+            // 落过判定线（超出良窗口）没按 → MISS（下坠淡出）
             if (head > line + GOOD_ZONE) {
-              removeIds.add(n.id);
+              n.missed = true;
               doMiss(n.lane, line);
             }
           } else {
             // 长按音符
             if (n.holdHeld) {
               if (tail >= line) {
-                // ✅ 一直按到尾部到线 → +2 分（addHit 已播完成打击音）
-                removeIds.add(n.id);
+                // ✅ 一直按到尾部到线 → +2 分（addHit 已播完成打击音；音符继续下坠淡出）
+                n.hit = true;
                 addHit(n.lane, line, 2, 'perfect');
               } else if (!laneHeldRef.current[n.lane]) {
                 // 中途松手 → MISS
-                removeIds.add(n.id);
+                n.missed = true;
                 doMiss(n.lane, line);
               }
             } else {
@@ -643,7 +669,7 @@ export default function MultiTrackRhythmGame({
                 if (settingsRef.current.sfx) pianoRef.current?.holdStartSound();
               } else if (head > line + 10) {
                 // 头部已过线没按住 → MISS
-                removeIds.add(n.id);
+                n.missed = true;
                 doMiss(n.lane, line);
               }
             }
@@ -668,6 +694,14 @@ export default function MultiTrackRhythmGame({
             el.style.background = hs.background;
             el.style.border = hs.border;
             el.style.boxShadow = hs.boxShadow;
+          }
+          // 💫 已判定音符：随下坠淡出（过判定线 30px 后开始变透明，240px 内完全消失）
+          if (n.hit || n.missed) {
+            const past = n.y - line;
+            const op = Math.max(0, 1 - Math.max(0, past - 30) / 240);
+            el.style.opacity = String(op);
+          } else {
+            el.style.opacity = '1';
           }
         }
 
@@ -717,15 +751,28 @@ export default function MultiTrackRhythmGame({
         background: 'rgba(8,20,45,0.20)',
       }}
     >
-      {/* 轨道区背景（4 条半透明竖条 + 分隔线） */}
+      {/* 轨道区背景（4 条半透明竖条）——⭐ 轨道宽 = 音符宽（72px），紧凑居中，音符沿轨道中心下落 */}
       {Array.from({ length: LANES }).map((_, i) => (
         <div
           key={`lane-${i}`}
           style={{
             position: 'absolute', top: '10%', bottom: 0,
-            left: `${LANE_LEFT + i * LANE_W}%`, width: `${LANE_W}%`,
+            left: `${laneCenterPct(i)}%`, width: TRACK_W_PX,
+            transform: 'translateX(-50%)',
             background: 'rgba(255,255,255,0.05)',
-            borderRight: i < LANES - 1 ? '1px solid rgba(255,255,255,0.14)' : 'none',
+            pointerEvents: 'none',
+          }}
+        />
+      ))}
+      {/* 轨道间分隔线（3 条）——⭐ 画在两轨正中，与下方按键区分隔线/键位对齐（跟随轨道） */}
+      {Array.from({ length: LANES - 1 }).map((_, i) => (
+        <div
+          key={`lane-div-${i}`}
+          style={{
+            position: 'absolute', top: '10%', bottom: 0,
+            left: `${(laneCenterPct(i) + laneCenterPct(i + 1)) / 2}%`,
+            width: 1,
+            background: 'rgba(255,255,255,0.14)',
             pointerEvents: 'none',
           }}
         />
@@ -798,7 +845,7 @@ export default function MultiTrackRhythmGame({
         </div>
       </div>
 
-      {/* 音符：tap=正圆；hold=圆头长条/胶囊（按住变亮）
+      {/* 音符：tap=矮方形；hold=高方形（按住变亮）
           ⚡ memo(Note)：位置/长按高亮由 rAF 直写 DOM，React 只负责挂载/卸载 */}
       {renderNotes.map((n) => <Note key={n.id} n={n} registerEl={registerNoteEl} />)}
 
@@ -832,14 +879,31 @@ export default function MultiTrackRhythmGame({
           <motion.div
             key={`ring-${b.id}`}
             initial={{ scale: 0.25, opacity: 0.95 }}
-            animate={{ scale: 2.2, opacity: 0 }}
-            transition={{ duration: 0.42, ease: 'easeOut' }}
+            animate={{ scale: b.kind === 'perfect' ? 2.6 : b.kind === 'good' ? 2.0 : 1.6, opacity: 0 }}
+            transition={{ duration: b.kind === 'perfect' ? 0.5 : 0.42, ease: 'easeOut' }}
             style={{
               position: 'absolute', left: b.x, top: b.y - 16,
               width: 32, height: 32, transform: 'translateX(-50%)', zIndex: 5, pointerEvents: 'none',
               borderRadius: '50%',
               border: `2.5px solid ${b.kind === 'perfect' ? '#4FC3F7' : b.kind === 'good' ? 'rgba(156,204,101,0.8)' : 'rgba(229,115,115,0.5)'}`,
               boxShadow: `0 0 22px ${b.kind === 'perfect' ? 'rgba(79,195,247,0.95)' : b.kind === 'good' ? 'rgba(156,204,101,0.5)' : 'rgba(229,115,115,0.35)'}`,
+            }}
+          />
+        ))}
+      </AnimatePresence>
+      {/* 💫 判定线闪光（仿 Phigros）：命中瞬间整条判定线横向扩散亮光 */}
+      <AnimatePresence>
+        {bursts.filter((b) => b.kind !== 'miss' && b.lineY != null).map((b) => (
+          <motion.div
+            key={`flash-${b.id}`}
+            initial={{ opacity: 0.9, scaleX: 0.35 }}
+            animate={{ opacity: 0, scaleX: 1.15 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+            style={{
+              position: 'absolute', left: 0, right: 0, top: (b.lineY ?? 0) - 3,
+              height: 6, zIndex: 4, pointerEvents: 'none', transformOrigin: 'center',
+              background: 'linear-gradient(90deg, transparent, rgba(129,212,250,0.95), transparent)',
+              borderRadius: '6px',
             }}
           />
         ))}
@@ -898,10 +962,11 @@ export default function MultiTrackRhythmGame({
         ))}
       </AnimatePresence>
 
-      {/* 底部按键区：判定线到屏幕底（触屏点击区 + 键位提示） */}
+      {/* 底部按键区：判定线到屏幕底——⭐ 点击区分界 = 相邻轨道中心的中点（全宽仍可点、就近轨道），
+          分隔线在两轨正中、D/F/J/K 键位落在各轨道中心 → 与上方轨道/分隔线完全对齐 */}
       <div style={{
         position: 'absolute', left: 0, right: 0, top: `${JUDGE_PCT * 100}%`, bottom: 0,
-        display: 'flex', zIndex: 6,
+        zIndex: 6,
       }}>
         {Array.from({ length: LANES }).map((_, i) => (
           <div
@@ -911,12 +976,23 @@ export default function MultiTrackRhythmGame({
             onPointerLeave={() => releaseLane(i)}
             onPointerCancel={() => releaseLane(i)}
             style={{
-              flex: 1,
-              display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
-              paddingBottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+              position: 'absolute', top: 0, bottom: 0,
+              left: i === 0 ? 0 : `${(laneCenterPct(i - 1) + laneCenterPct(i)) / 2}%`,
+              right: i === LANES - 1 ? 0 : `${100 - (laneCenterPct(i) + laneCenterPct(i + 1)) / 2}%`,
               background: 'rgba(255,255,255,0.05)',
               borderRight: i < LANES - 1 ? '1px solid rgba(255,255,255,0.14)' : 'none',
               cursor: 'pointer',
+            }}
+          />
+        ))}
+        {/* 键位提示：独立定位，精确落在各轨道中心 */}
+        {Array.from({ length: LANES }).map((_, i) => (
+          <div
+            key={`key-${i}`}
+            style={{
+              position: 'absolute', bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+              left: `${laneCenterPct(i)}%`, transform: 'translateX(-50%)',
+              pointerEvents: 'none',
             }}
           >
             <span style={{
@@ -1090,11 +1166,11 @@ export default function MultiTrackRhythmGame({
                     （<b>触屏</b>直接点下方对应的轨道区域）
                   </RuleRow>
                   <RuleRow icon="◆" color="#9CCC65">
-                    <b>点按音符</b>（正圆）落到<b>判定线</b>时按：贴线 ±42px 内 → <b>完美 +2</b>；
+                    <b>点按音符</b>（矮方形）落到<b>判定线</b>时按：贴线 ±42px 内 → <b>完美 +2</b>；
                     稍偏 ±88px 内 → <b>良 +1</b>
                   </RuleRow>
                   <RuleRow icon="🤚" color="#AB47BC">
-                    <b>长按音符</b>（圆头长条，偶尔出现）：<b>头部</b>到判定线时<b>按住不放</b>
+                    <b>长按音符</b>（高方形，偶尔出现）：<b>头部</b>到判定线时<b>按住不放</b>
                     （提前一点点在宽容范围内允许），一直按到<b>尾部</b>到线 → <b>+2 分</b>；
                     中途松手 / 没按住 = MISS
                   </RuleRow>
