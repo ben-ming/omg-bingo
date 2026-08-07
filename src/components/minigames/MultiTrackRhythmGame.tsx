@@ -58,18 +58,19 @@ interface MultiTrackRhythmGameProps {
 // 轨道布局（百分比）
 const LANES = 4;
 const KEY_LABELS = ['D', 'F', 'J', 'K'];
-const LANE_LEFT = 4;        // 轨道区左边界（%）
-const LANE_W = 23;          // 单轨宽度（%）
+const LANE_LEFT = 8;        // 轨道区左边界（%）——整体向中收拢，左右各留 8% 边距
+const LANE_W = 21;          // 单轨宽度（%）
 const laneCenterPct = (i: number) => LANE_LEFT + i * LANE_W + LANE_W / 2;
-const NOTE_W_PCT = LANE_W * 0.42; // 音符宽度（% 容器宽，约占轨宽四成，适中）
+const NOTE_W_PCT = LANE_W * 0.36; // 音符宽度（% 容器宽，约占轨宽三成六，更小巧）
+const SPEED_FACTOR = 0.72;  // ⭐ 下落速度整体放慢（约 7 折，更易上手）
 
 // 判定参数
 const JUDGE_PCT = 0.78;     // 判定线高度比例（打音游时聊天框隐藏，底部空间释放）
-const PERFECT_ZONE = 34;    // 完美窗口（px）→ +2
-const GOOD_ZONE = 70;       // 良窗口（px）→ +1
-const HOLD_EARLY_GRACE = 40;// ⭐ 长按宽容提前量（px）：头部还差一点到线就按住 → 允许
-const SPAWN_GAP = 0.5;      // 音符生成间隔（秒）≈120BPM 一拍一个
-const HOLD_CHANCE = 0.3;    // 长按音符概率
+const PERFECT_ZONE = 42;    // 完美窗口（px）→ +2（更宽容）
+const GOOD_ZONE = 88;       // 良窗口（px）→ +1
+const HOLD_EARLY_GRACE = 44;// ⭐ 长按宽容提前量（px）：头部还差一点到线就按住 → 允许
+const SPAWN_GAP = 0.7;      // 音符生成间隔（秒）≈85BPM 一拍一个（更稀疏、更简单）
+const HOLD_CHANCE = 0.18;   // 长按音符概率（更低）
 
 // 音符
 interface MTNote {
@@ -169,19 +170,21 @@ function Toggle({ label, on, onClick }: { label: string; on: boolean; onClick: (
 
 // ⚡ 单个音符：React.memo 隔离——音符对象引用不变时跳过重渲染。
 //    位置 & 长按高亮由 rAF 直写 DOM，React 只负责挂载/卸载（生成/命中/落空）。
-const Note = memo(function Note({ n }: { n: MTNote }) {
+const Note = memo(function Note({ n, registerEl }: { n: MTNote; registerEl: (id: number, el: HTMLDivElement | null) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    registerEl(n.id, el); // ⚡ 注册进父级 noteElsRef，rAF 才能直写位置（修复音符不动）
     if (n.type === 'hold') {
       const hs = holdStyle(n.holdHeld);
       el.style.background = hs.background;
       el.style.border = hs.border;
       el.style.boxShadow = hs.boxShadow;
     }
+    return () => registerEl(n.id, null); // 卸载时注销
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [n]);
+  }, [n, registerEl]);
   return (
     <div
       ref={ref}
@@ -192,7 +195,7 @@ const Note = memo(function Note({ n }: { n: MTNote }) {
         width: `${NOTE_W_PCT}%`,
         transform: `translate(-50%, ${n.y}px)`,
         zIndex: 4, pointerEvents: 'none',
-        borderRadius: n.type === 'hold' ? '999px' : '10px',
+        borderRadius: n.type === 'hold' ? '999px' : '50%', // ⭐ tap=正圆；hold=圆头长条（胶囊）
         background: n.type === 'hold'
           ? 'linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05))'
           : 'linear-gradient(135deg, rgba(255,255,255,0.8), rgba(255,255,255,0.42))',
@@ -250,6 +253,11 @@ export default function MultiTrackRhythmGame({
   // ⚡ 性能：音符 DOM 元素表 + 长按高亮已渲染状态（位置/高亮由 rAF 直写，React 不参与）
   const noteElsRef = useRef(new Map<number, HTMLDivElement>());
   const holdShownRef = useRef(new Map<number, boolean>());
+  // ⚡ 音符 DOM 注册回调：Note 挂载时登记、卸载时注销（供 rAF 直写位置）
+  const registerNoteEl = useCallback((id: number, el: HTMLDivElement | null) => {
+    if (el) noteElsRef.current.set(id, el);
+    else noteElsRef.current.delete(id);
+  }, []);
 
   // ⭐ 教程卡 portal 目标：16:9 画布（.landscape-canvas），随画布一起 scale 缩放
   const [canvasRoot, setCanvasRoot] = useState<HTMLElement | null>(null);
@@ -399,7 +407,7 @@ export default function MultiTrackRhythmGame({
     }
     s.lastLane = lane;
     const isHold = Math.random() < HOLD_CHANCE;
-    const len = isHold ? Math.max(60, Math.round((speed || 420) * 0.5)) : 0; // ≈半秒长按
+    const len = isHold ? Math.max(60, Math.round((speed || 420) * SPEED_FACTOR * 0.5)) : 0; // ≈半秒长按（随减速匹配）
     s.notes.push({ id: ++s.noteId, lane, type: isHold ? 'hold' : 'tap', y: -40, len, holdHeld: false });
   }, [speed]);
 
@@ -591,7 +599,7 @@ export default function MultiTrackRhythmGame({
       if (startedRef.current && !s.finished && !pausedRef.current) {
         s.elapsed += dt;
         const line = lineYRef.current;
-        const spd = speed || 420;
+        const spd = (speed || 420) * SPEED_FACTOR; // ⭐ 慢一点（约 7 折）
 
         // 生成音符（生成后刷新挂载列表，位置由 rAF 直写 DOM）
         s.spawnAccum += dt;
@@ -790,9 +798,9 @@ export default function MultiTrackRhythmGame({
         </div>
       </div>
 
-      {/* 音符：tap=圆角方块；hold=竖直玻璃长条（按住变亮）
+      {/* 音符：tap=正圆；hold=圆头长条/胶囊（按住变亮）
           ⚡ memo(Note)：位置/长按高亮由 rAF 直写 DOM，React 只负责挂载/卸载 */}
-      {renderNotes.map((n) => <Note key={n.id} n={n} />)}
+      {renderNotes.map((n) => <Note key={n.id} n={n} registerEl={registerNoteEl} />)}
 
       {/* 判定浮字（+2 / +1 / MISS） */}
       <AnimatePresence>
@@ -1082,11 +1090,11 @@ export default function MultiTrackRhythmGame({
                     （<b>触屏</b>直接点下方对应的轨道区域）
                   </RuleRow>
                   <RuleRow icon="◆" color="#9CCC65">
-                    <b>点按音符</b>落到<b>判定线</b>时按：贴线 ±34px 内 → <b>完美 +2</b>；
-                    稍偏 ±70px 内 → <b>良 +1</b>
+                    <b>点按音符</b>（正圆）落到<b>判定线</b>时按：贴线 ±42px 内 → <b>完美 +2</b>；
+                    稍偏 ±88px 内 → <b>良 +1</b>
                   </RuleRow>
                   <RuleRow icon="🤚" color="#AB47BC">
-                    <b>长按音符</b>（玻璃长条，偶尔出现）：<b>头部</b>到判定线时<b>按住不放</b>
+                    <b>长按音符</b>（圆头长条，偶尔出现）：<b>头部</b>到判定线时<b>按住不放</b>
                     （提前一点点在宽容范围内允许），一直按到<b>尾部</b>到线 → <b>+2 分</b>；
                     中途松手 / 没按住 = MISS
                   </RuleRow>
