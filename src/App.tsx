@@ -11,10 +11,12 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from './store/gameStore';
 import { SaveManager } from './engine/SaveManager';
+import { assetLoader } from './engine/AssetLoader';
 import { CHARACTERS } from './engine/GameEngine';
 import type { GameState, CharacterId } from './types/game';
 import { ENDINGS_CONFIG, BACKGROUNDS_CONFIG, SPRITES_CONFIG } from './config';
 import TitleScreen from './components/TitleScreen';
+import LoadingScreen from './components/LoadingScreen';
 import Background from './components/Background';
 import CharacterSprite from './components/CharacterSprite';
 import DialogBox from './components/DialogBox';
@@ -54,18 +56,50 @@ export default function App() {
   const currentScene = getCurrentScene();
   const slots = getSaveSlots();
 
+  // ⭐ 离线资源预加载：进入游戏前先把图床上的所有图片下载并缓存，
+  //    全部就绪后才显示标题/游戏 → 之后完全离线运行（断网刷新也能玩）
+  const [assetsReady, setAssetsReady] = useState(false);
+  const [assetProgress, setAssetProgress] = useState({ loaded: 0, total: 0 });
+
+  // ⭐ 加载画面【最短展示时长】：即使资源已在缓存（秒加载），也保证加载画面
+  //    至少展示 0.9 秒 → 避免一闪而过，玩家总能看清「正在下载 / 已就绪」的状态
+  useEffect(() => {
+    let mounted = true;
+    const MIN_SHOW_MS = 900;
+
+    const start = Date.now();
+    assetLoader.ensureLoaded((loaded, total) => {
+      if (mounted) setAssetProgress({ loaded, total });
+    }).then(() => {
+      if (!mounted) return;
+      const wait = Math.max(0, MIN_SHOW_MS - (Date.now() - start));
+      setTimeout(() => { if (mounted) setAssetsReady(true); }, wait);
+    });
+
+    return () => { mounted = false; };
+  }, []);
+
+  // ⭐ 注册 Service Worker（仅生产环境）：离线时页面本身也从缓存加载，
+  //    断网刷新浏览器依然能打开游戏
+  useEffect(() => {
+    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => { /* 注册失败不影响游戏 */ });
+    }
+  }, []);
+
   // 背景跨行保持：当前行设置了背景就更新，没设置就保持上一个
   const [currentBackground, setCurrentBackground] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (currentLine?.background) setCurrentBackground(currentLine.background);
   }, [currentLine]);
 
-  // 从 config 读取当前行的背景图 URL（没图就是 undefined，显示默认渐变）
-  const backgroundUrl = currentBackground ? BACKGROUNDS_CONFIG[currentBackground] : undefined;
+  // 从 config 读取当前行的背景图 URL，并换成【已下载的本地地址】
+  // （没图就是 undefined，显示默认渐变；未下载成功则回退原外链）
+  const backgroundUrl = currentBackground ? assetLoader.resolve(BACKGROUNDS_CONFIG[currentBackground]) : undefined;
 
-  // 从 config 读取当前角色的立绘图 URL
+  // 从 config 读取当前角色的立绘图 URL，同样换成【已下载的本地地址】
   const spriteUrl = currentLine && currentLine.character !== 'narrator' && currentLine.character !== 'inner' && currentLine.character !== 'player'
-    ? SPRITES_CONFIG[currentLine.character]?.[currentLine.expression ?? 'normal']
+    ? assetLoader.resolve(SPRITES_CONFIG[currentLine.character]?.[currentLine.expression ?? 'normal'])
     : undefined;
 
   // ⭐ 属性变化浮窗：对比前后状态，好感度/自我值变化时自动弹提示
@@ -198,6 +232,20 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [phase, advance, setPhase, gameState, minigameDone, handleMinigameContinue, minigameActive]);
+
+  // 资源未就绪 → 先显示【开机加载画面】（在 16:9 画布内），
+  // 所有图片下载并缓存完成后才进入标题画面
+  if (!assetsReady) {
+    return (
+      <div style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
+        <LoadingScreen
+          loaded={assetProgress.loaded}
+          total={assetProgress.total}
+          done={false}
+        />
+      </div>
+    );
+  }
 
   // 开发者板块
   if (phase === 'developer') {

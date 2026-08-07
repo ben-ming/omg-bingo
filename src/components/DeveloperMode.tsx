@@ -315,7 +315,7 @@ OS：这里是主角的心里话（会斜体显示）。
       <Section id="c-bg" icon="🖼️" title="背景用中文">
         <p>想让场景换个背景，就写一行：</p>
         <CodeBlock>{`背景：教室`}</CodeBlock>
-        <p>背景名也是中文。目前可用的背景：<b>学校门口 / 教室 / 操场 / 傍晚校门口</b>。</p>
+        <p>背景名也是中文。目前可用的背景：<b>学校门口 / 教室门口 / 人群 / 家 / 军训场地</b>。</p>
         <p>不写的话，就沿用上一个背景。想用新背景可以问原开发者要。</p>
       </Section>
 
@@ -472,8 +472,10 @@ const OWNER_TOC = [
   { id: 'o-sync', label: '🔗 英语老师/班主任好感度同步' },
   { id: 'o-add', label: '➕ 怎么加新剧情（手动）' },
   { id: 'o-chars', label: '🧑‍🤝‍🧑 角色设置 config.ts' },
-  { id: 'o-bg', label: '🖼️ 背景图设置' },
+  { id: 'o-bg', label: '🖼️ 背景图设置（外链图床）' },
   { id: 'o-sprite', label: '🎭 立绘设置' },
+  { id: 'o-offline', label: '📡 离线运行（图床预加载 + SW）' },
+  { id: 'o-minigame', label: '🎵 蹲起音游判定设置' },
   { id: 'o-other', label: '⚙️ 其他设置' },
   { id: 'o-backup', label: '💾 备份与恢复' },
   { id: 'o-git', label: '☁️ 上传到 GitHub（版本控制）' },
@@ -614,6 +616,14 @@ function OwnerTutorial() {
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '2px 0' }}>
           <span style={{ color: '#059669', fontWeight: 700, fontSize: 14, flexShrink: 0 }}>✓</span>
           <span><b style={{ color: 'rgba(0,0,0,0.75)' }}>src/assets/</b><span style={{ color: 'rgba(0,0,0,0.55)' }}>　放背景图、立绘图片的文件夹</span></span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '2px 0' }}>
+          <span style={{ color: '#059669', fontWeight: 700, fontSize: 14, flexShrink: 0 }}>✓</span>
+          <span><b style={{ color: 'rgba(0,0,0,0.75)' }}>src/engine/AssetLoader.ts</b><span style={{ color: 'rgba(0,0,0,0.55)' }}>　开机自动下载图床图片 → 缓存 → 转本地地址（离线靠它）</span></span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '2px 0' }}>
+          <span style={{ color: '#059669', fontWeight: 700, fontSize: 14, flexShrink: 0 }}>✓</span>
+          <span><b style={{ color: 'rgba(0,0,0,0.75)' }}>public/sw.js</b><span style={{ color: 'rgba(0,0,0,0.55)' }}>　Service Worker：断网刷新也能打开游戏（public/ 会自动带进部署）</span></span>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '2px 0' }}>
           <span style={{ color: '#b91c1c', fontWeight: 700, fontSize: 14, flexShrink: 0 }}>✗</span>
@@ -769,15 +779,22 @@ flag：已帮助范同       剧情标记为真（目前由引擎预留）`}</Co
         <p>已有角色：范同、哲函、陆景、沈颜、芹淄、舟晓、王宜、英语老师、班主任、数学老师、语文老师、你（player）。</p>
       </Section>
 
-      <Section id="o-bg" icon="🖼️" title="背景图设置">
+      <Section id="o-bg" icon="🖼️" title="背景图设置（外链图床）">
+        <p>背景图<b>不放进项目文件夹</b>，而是<b>上传到图床</b>（如 <b>img.fastmirror.net</b>），把得到的<b>图片直链 URL</b> 填进配置：</p>
         <ol style={{ margin: '6px 0', paddingLeft: 20 }}>
-          <li>图片放进 <b>src/assets/backgrounds/</b>（支持 .jpg / .png / .webp）。</li>
-          <li>打开 <b>src/config.ts</b> 的 <b>BACKGROUNDS_CONFIG</b>，按注释登记，键名用中文：</li>
+          <li>把图片上传到图床，复制它的<b>直链 URL</b>（以 https:// 开头、.jpg / .png / .webp 结尾）。</li>
+          <li>打开 <b>src/config.ts</b> 的 <b>BACKGROUNDS_CONFIG</b>，键名用中文（剧本里写什么就填什么）：</li>
         </ol>
         <CodeBlock>{`export const BACKGROUNDS_CONFIG: Record<string, string> = {
-  '学校门口': morningSchool, // 剧本里写「背景：学校门口」就显示这张图
+  '学校门口': 'https://img.fastmirror.net/s/2026/08/06/6a749a3d89145.jpg', // 剧本写「背景：学校门口」
+  '军训场地': 'https://img.fastmirror.net/s/2026/08/06/6a749a3c1018d.jpg', // 同一张图可给多个名字
 };`}</CodeBlock>
-        <p>还没放图也没关系，所有背景显示默认蓝色渐变，不会报错。</p>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li>同一张图给多个背景名用，复制同一个 URL 即可，游戏会<b>自动去重只下载一次</b>。</li>
+          <li>新增背景名<b>不用改任何加载代码</b>——开机资源预加载会自动收集新 URL。</li>
+          <li>还没填图的背景显示默认蓝色渐变，不会报错。</li>
+        </ul>
+        <p>📡 详细原理（开机下载 → 缓存 → 离线可玩）见下节「离线运行」。</p>
       </Section>
 
       <Section id="o-sprite" icon="🎭" title="立绘设置">
@@ -787,6 +804,32 @@ flag：已帮助范同       剧情标记为真（目前由引擎预留）`}</Co
         </ol>
         <p>表情可选：normal / happy / sad / angry / surprised / shy（剧本里写中文，引擎会自动对应）。缺某张图时，游戏用占位灰块顶替，不影响玩。</p>
         <p>玩家「你」没有立绘（主角默认不显示立绘）。</p>
+      </Section>
+
+      <Section id="o-offline" icon="📡" title="离线运行（图床预加载 + Service Worker）">
+        <p>游戏<b>依赖外链图床</b>显示图片，但不会一直联网。靠两个机制做到「进入后完全离线」：</p>
+        <CodeBlock>{`第 1 次打开（联网）：加载画面逐张下载图床图片 → 存浏览器缓存 → 转本地地址
+第 2 次以后（离线）：加载画面从缓存秒读 → 游戏全程用本地地址，不再碰图床
+断网刷新（离线）：public/sw.js 把页面本身也缓存 → 照样打开游戏`}</CodeBlock>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li><b>src/engine/AssetLoader.ts</b>：自动收集 config 里所有外链图片（背景+立绘）→ 下载 → 缓存 → 转本地 blob 地址，<b>同一张图只下载一次</b>。</li>
+          <li><b>public/sw.js</b>（Service Worker）：缓存页面本身（HTML/JS），断网刷新也能打开；对图床图片还有 no-cors 兜底。</li>
+          <li><b>不用维护缓存列表</b>：每次打开加载画面都会检查，新加的背景 URL 会自动补下载。</li>
+          <li>⚠️ <b>只有第一次打开需要联网</b>（要下载图片）；之后游玩、刷新都是离线的。</li>
+          <li>💡 本地 `npm run dev` 同样走预加载；但「断网刷新也能开」要<b>部署上线后</b>访问部署网址，SW 才会生效。</li>
+        </ul>
+      </Section>
+
+      <Section id="o-minigame" icon="🎵" title="蹲起音游判定设置">
+        <p>蹲起音游的判定松紧，改 <b>src/components/minigames/SquatRhythmGame.tsx</b> 顶部的三个常量：</p>
+        <CodeBlock>{`const HIT_ZONE = 72;          // 判定窗口：音符进入该范围后按键才开始判定（越大越早反应）
+const PERFECT_ZONE = 44;     // 命中窗口：音符中心距判定线 ≤ 该值算命中（越大越容易中）
+const HOLD_EARLY_GRACE = 40; // 长按宽容提前量：底端距判定线 40px 内提前按住允许`}</CodeBlock>
+        <ul style={{ margin: '6px 0', paddingLeft: 20 }}>
+          <li>数值越大越宽松。<b>当前已放宽一档</b>：PERFECT_ZONE 26→44、HIT_ZONE 60→72、长按新增 40px 宽容提前量。</li>
+          <li>⭐ <b>「提前按 = MISS」机制保留</b>：普通音符超出命中窗口（44px）就按 → 仍 MISS；长按超出宽容范围（40px）就按住 → 仍 MISS。只是把「太早」的线放宽了。</li>
+          <li>想再松/再紧，只调这三个数字，不用改任何逻辑。</li>
+        </ul>
       </Section>
 
       <Section id="o-other" icon="⚙️" title="其他设置">
@@ -895,6 +938,9 @@ git push`}</CodeBlock>
           <li><b>英语老师和班主任好感对不上？</b>她俩是同步的，给一个加另一个也会加；如果对不上，多半是剧本里给两人各写了一份效果（重复加了）。</li>
           <li><b>好感度效果没生效？</b>效果只能写在<b>场景行</b>（进入自动生效）或<b>选项行</b>（选中生效）。独立成一行会被忽略，写在台词里会变成正文显示。效果括号前<b>加不加空格都行</b>。</li>
           <li><b>饱食度 / 水合度没生效？</b>写法：<b>（饱食度±数值）</b>、<b>（水合度±数值）</b>（不带冒号，<b>冒号不能加</b>，加了不生效），只能写在场景行或选项行。初始 100，范围 -100~100，会自动封顶。</li>
+          <li><b>打开一直停在加载画面？</b>说明图床图片还在下载（第一次打开会联网下载）。一直卡住的话，检查网络能否访问 img.fastmirror.net。</li>
+          <li><b>断网了还能玩吗？</b>进入游戏后完全离线可玩（图片已缓存）；部署上线后断网刷新也能打开（SW 缓存了页面）。</li>
+          <li><b>新增的背景图没显示？</b>确认 URL 填进了 config.ts 的 BACKGROUNDS_CONFIG、且图床直链能直接打开；新 URL 会在下一次打开时自动下载。</li>
         </ul>
       </Section>
 
