@@ -84,7 +84,7 @@ export const ENDINGS_CONFIG = {
   // import 家 from './assets/backgrounds/家.jpg?url'; 
   // import 军训场地 from './assets/backgrounds/军训场地.jpg?url'; 
   export const BACKGROUNDS_CONFIG: Record<string, string> = {
-    '学校门口':'https://img.fastmirror.net/s/2026/08/06/6a749a3d89145.jpg',
+    '学校门口':'https://img.fastmirror.net/s/2026/08/07/6a757e891bf94.jpg',
     '教室门口':'https://img.fastmirror.net/s/2026/08/06/6a749a3c63b1b.jpg',
     '人群':'https://img.fastmirror.net/s/2026/08/06/6a749a3c1018d.jpg',
     '家':'https://img.fastmirror.net/s/2026/08/06/6a749a3e14a63.jpg',
