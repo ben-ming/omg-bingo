@@ -210,6 +210,7 @@ const Note = memo(function Note({ n, registerEl }: { n: MTNote; registerEl: (id:
         height: n.type === 'hold' ? Math.max(TAP_H, n.len) : TAP_H,
         transform: `translate(-50%, ${n.y}px)`,
         zIndex: 4, pointerEvents: 'none',
+        willChange: 'transform, opacity', // ⭐ 常驻合成层，减打歌时合成层重建引起的闪屏
         borderRadius: '8px', // ⭐ 方形（小圆角）：tap=矮方形；hold=高方形
         background: n.type === 'hold'
           ? 'linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05))'
@@ -339,7 +340,11 @@ export default function MultiTrackRhythmGame({
       dx: (Math.random() * 2 - 1) * 62,
       dy: (Math.random() * 2 - 1) * 62 - 10,
     }));
-    setBursts((list) => [...list, { id, x: laneCenterPxRef.current[lane], y, kind, lineY, particles }]);
+    setBursts((list) => {
+      // ⭐ 并发上限：快速多指连打时不堆积动画元素（超限丢最旧的），减渲染风暴
+      const next = [...list, { id, x: laneCenterPxRef.current[lane], y, kind, lineY, particles }];
+      return next.length > 12 ? next.slice(next.length - 12) : next;
+    });
     setTimeout(() => setBursts((list) => list.filter((b) => b.id !== id)), 600);
   }, []);
 
@@ -849,118 +854,98 @@ export default function MultiTrackRhythmGame({
           ⚡ memo(Note)：位置/长按高亮由 rAF 直写 DOM，React 只负责挂载/卸载 */}
       {renderNotes.map((n) => <Note key={n.id} n={n} registerEl={registerNoteEl} />)}
 
-      {/* 判定浮字（+2 / +1 / MISS） */}
-      <AnimatePresence>
-        {floats.map((f) => (
-          <motion.div
-            key={f.id}
-            initial={{ opacity: 0, y: 0, scale: 0.8 }}
-            animate={{ opacity: 1, y: -44, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.8 }}
-            style={{
-              position: 'absolute', left: f.x, top: f.y - 46,
-              transform: 'translateX(-50%)', zIndex: 7, pointerEvents: 'none',
-              padding: '3px 14px', borderRadius: '12px',
-              background: 'rgba(255,255,255,0.9)',
-              color: f.color, fontWeight: 'bold',
-              fontSize: 'clamp(16px, calc(2.4 * var(--cvw)), 20px)',
-              boxShadow: '0 4px 14px rgba(0,0,0,0.15)',
-            }}
-          >
-            {f.text}
-          </motion.div>
-        ))}
-      </AnimatePresence>
+      {/* 判定浮字（+2 / +1 / MISS）——⭐ 纯 CSS 动画（合成器播放，不占 JS 主线程，减闪屏） */}
+      {floats.map((f) => (
+        <div
+          key={f.id}
+          className="fx-float"
+          style={{
+            position: 'absolute', left: f.x, top: f.y - 46,
+            zIndex: 7, pointerEvents: 'none',
+            padding: '3px 14px', borderRadius: '12px',
+            background: 'rgba(255,255,255,0.9)',
+            color: f.color, fontWeight: 'bold',
+            fontSize: 'clamp(16px, calc(2.4 * var(--cvw)), 20px)',
+            boxShadow: '0 4px 14px rgba(0,0,0,0.15)',
+          }}
+        >
+          {f.text}
+        </div>
+      ))}
 
-      {/* 打击特效：完美=扩散环；良=淡青小环；MISS=淡红✗ */}
-      <AnimatePresence>
-        {bursts.map((b) => (
-          <motion.div
-            key={`ring-${b.id}`}
-            initial={{ scale: 0.25, opacity: 0.95 }}
-            animate={{ scale: b.kind === 'perfect' ? 2.6 : b.kind === 'good' ? 2.0 : 1.6, opacity: 0 }}
-            transition={{ duration: b.kind === 'perfect' ? 0.5 : 0.42, ease: 'easeOut' }}
+      {/* 打击特效：完美=扩散环；良=淡青小环；MISS=淡红✗（纯 CSS 动画） */}
+      {bursts.map((b) => (
+        <div
+          key={`ring-${b.id}`}
+          className="fx-ring"
+          style={{
+            position: 'absolute', left: b.x, top: b.y - 16,
+            width: 32, height: 32, zIndex: 5, pointerEvents: 'none',
+            borderRadius: '50%',
+            border: `2.5px solid ${b.kind === 'perfect' ? '#4FC3F7' : b.kind === 'good' ? 'rgba(156,204,101,0.8)' : 'rgba(229,115,115,0.5)'}`,
+            boxShadow: `0 0 22px ${b.kind === 'perfect' ? 'rgba(79,195,247,0.95)' : b.kind === 'good' ? 'rgba(156,204,101,0.5)' : 'rgba(229,115,115,0.35)'}`,
+            // ⭐ 纯 CSS 动画参数：扩到多大 / 播多久（见 index.css fx-ring）
+            '--fx-scale': b.kind === 'perfect' ? '2.6' : b.kind === 'good' ? '2.0' : '1.6',
+            '--fx-dur': `${b.kind === 'perfect' ? 0.5 : 0.42}s`,
+          } as React.CSSProperties}
+        />
+      ))}
+      {/* 💫 判定线闪光（仿 Phigros）：命中瞬间整条判定线横向扩散亮光（纯 CSS 动画） */}
+      {bursts.filter((b) => b.kind !== 'miss' && b.lineY != null).map((b) => (
+        <div
+          key={`flash-${b.id}`}
+          className="fx-flash"
+          style={{
+            position: 'absolute', left: 0, right: 0, top: (b.lineY ?? 0) - 3,
+            height: 6, zIndex: 4, pointerEvents: 'none', transformOrigin: 'center',
+            background: 'linear-gradient(90deg, transparent, rgba(129,212,250,0.95), transparent)',
+            borderRadius: '6px',
+          }}
+        />
+      ))}
+      {bursts.filter((b) => b.kind === 'perfect').map((b) => (
+        <div
+          key={`core-${b.id}`}
+          className="fx-core"
+          style={{
+            position: 'absolute', left: b.x, top: b.y - 5,
+            width: 10, height: 10, zIndex: 5, pointerEvents: 'none',
+            borderRadius: '50%', background: '#ffffff',
+            boxShadow: '0 0 16px rgba(255,255,255,1)',
+          }}
+        />
+      ))}
+      {bursts.filter((b) => b.kind === 'perfect').map((b) =>
+        b.particles.map((p, i) => (
+          <div
+            key={`p-${b.id}-${i}`}
+            className="fx-particle"
             style={{
-              position: 'absolute', left: b.x, top: b.y - 16,
-              width: 32, height: 32, transform: 'translateX(-50%)', zIndex: 5, pointerEvents: 'none',
-              borderRadius: '50%',
-              border: `2.5px solid ${b.kind === 'perfect' ? '#4FC3F7' : b.kind === 'good' ? 'rgba(156,204,101,0.8)' : 'rgba(229,115,115,0.5)'}`,
-              boxShadow: `0 0 22px ${b.kind === 'perfect' ? 'rgba(79,195,247,0.95)' : b.kind === 'good' ? 'rgba(156,204,101,0.5)' : 'rgba(229,115,115,0.35)'}`,
-            }}
+              position: 'absolute', left: b.x, top: b.y - 3,
+              width: 6, height: 6, borderRadius: '50%', zIndex: 5, pointerEvents: 'none',
+              background: i % 2 === 0 ? '#ffffff' : '#81D4FA',
+              boxShadow: i % 2 === 0 ? '0 0 8px rgba(255,255,255,0.95)' : '0 0 8px rgba(129,212,250,0.95)',
+              // ⭐ 每个粒子飞散方向不同，用 CSS 变量喂给 fx-particle 动画
+              '--fx-dx': `${p.dx}px`,
+              '--fx-dy': `${p.dy}px`,
+            } as React.CSSProperties}
           />
-        ))}
-      </AnimatePresence>
-      {/* 💫 判定线闪光（仿 Phigros）：命中瞬间整条判定线横向扩散亮光 */}
-      <AnimatePresence>
-        {bursts.filter((b) => b.kind !== 'miss' && b.lineY != null).map((b) => (
-          <motion.div
-            key={`flash-${b.id}`}
-            initial={{ opacity: 0.9, scaleX: 0.35 }}
-            animate={{ opacity: 0, scaleX: 1.15 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
-            style={{
-              position: 'absolute', left: 0, right: 0, top: (b.lineY ?? 0) - 3,
-              height: 6, zIndex: 4, pointerEvents: 'none', transformOrigin: 'center',
-              background: 'linear-gradient(90deg, transparent, rgba(129,212,250,0.95), transparent)',
-              borderRadius: '6px',
-            }}
-          />
-        ))}
-      </AnimatePresence>
-      <AnimatePresence>
-        {bursts.filter((b) => b.kind === 'perfect').map((b) => (
-          <motion.div
-            key={`core-${b.id}`}
-            initial={{ scale: 0.4, opacity: 1 }}
-            animate={{ scale: 1.35, opacity: 0 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
-            style={{
-              position: 'absolute', left: b.x, top: b.y - 5,
-              width: 10, height: 10, transform: 'translateX(-50%)', zIndex: 5, pointerEvents: 'none',
-              borderRadius: '50%', background: '#ffffff',
-              boxShadow: '0 0 16px rgba(255,255,255,1)',
-            }}
-          />
-        ))}
-      </AnimatePresence>
-      <AnimatePresence>
-        {bursts.filter((b) => b.kind === 'perfect').map((b) =>
-          b.particles.map((p, i) => (
-            <motion.div
-              key={`p-${b.id}-${i}`}
-              initial={{ opacity: 1, x: 0, y: 0, scale: 1 }}
-              animate={{ opacity: 0, x: p.dx, y: p.dy, scale: 0 }}
-              transition={{ duration: 0.4, ease: 'easeOut' }}
-              style={{
-                position: 'absolute', left: b.x, top: b.y - 3,
-                width: 6, height: 6, borderRadius: '50%', zIndex: 5, pointerEvents: 'none',
-                background: i % 2 === 0 ? '#ffffff' : '#81D4FA',
-                boxShadow: i % 2 === 0 ? '0 0 8px rgba(255,255,255,0.95)' : '0 0 8px rgba(129,212,250,0.95)',
-              }}
-            />
-          ))
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {bursts.filter((b) => b.kind === 'miss').map((b) => (
-          <motion.div
-            key={`x-${b.id}`}
-            initial={{ opacity: 0, scale: 0.5 }}
-            animate={{ opacity: 0.85, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            style={{
-              position: 'absolute', left: b.x, top: b.y - 24,
-              transform: 'translateX(-50%)', zIndex: 6, pointerEvents: 'none',
-              fontSize: 'clamp(20px, calc(3 * var(--cvw)), 26px)', fontWeight: 'bold', color: '#E57373',
-              textShadow: '0 0 8px rgba(229,115,115,0.4)',
-            }}
-          >
-            ✗
-          </motion.div>
-        ))}
-      </AnimatePresence>
+        ))
+      )}
+      {bursts.filter((b) => b.kind === 'miss').map((b) => (
+        <div
+          key={`x-${b.id}`}
+          className="fx-x"
+          style={{
+            position: 'absolute', left: b.x, top: b.y - 24,
+            zIndex: 6, pointerEvents: 'none',
+            fontSize: 'clamp(20px, calc(3 * var(--cvw)), 26px)', fontWeight: 'bold', color: '#E57373',
+            textShadow: '0 0 8px rgba(229,115,115,0.4)',
+          }}
+        >
+          ✗
+        </div>
+      ))}
 
       {/* 底部按键区：判定线到屏幕底——⭐ 点击区分界 = 相邻轨道中心的中点（全宽仍可点、就近轨道），
           分隔线在两轨正中、D/F/J/K 键位落在各轨道中心 → 与上方轨道/分隔线完全对齐 */}
@@ -1029,9 +1014,7 @@ export default function MultiTrackRhythmGame({
             style={{
               position: 'absolute', inset: 0, zIndex: 11,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'rgba(8,20,45,0.40)',
-              backdropFilter: 'blur(8px)',
-              WebkitBackdropFilter: 'blur(8px)',
+              background: 'rgba(8,20,45,0.72)', // ⭐ 去整屏 blur（用更高不透明度遮罩代替）：避免整屏重光栅引发闪屏
             }}
           >
             <motion.div
@@ -1086,9 +1069,7 @@ export default function MultiTrackRhythmGame({
             style={{
               position: 'absolute', inset: 0, zIndex: 100,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'rgba(8,20,45,0.45)',
-              backdropFilter: 'blur(8px)',
-              WebkitBackdropFilter: 'blur(8px)',
+              background: 'rgba(8,20,45,0.78)', // ⭐ 去整屏 blur，用更高不透明度遮罩代替
               pointerEvents: 'none',
             }}
           >
@@ -1138,9 +1119,7 @@ export default function MultiTrackRhythmGame({
               style={{
                 position: 'absolute', inset: 0, zIndex: 2000,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'rgba(8,20,45,0.45)',
-                backdropFilter: 'blur(8px)',
-                WebkitBackdropFilter: 'blur(8px)',
+                background: 'rgba(8,20,45,0.78)', // ⭐ 去整屏 blur，用更高不透明度遮罩代替
               }}
             >
               <motion.div
