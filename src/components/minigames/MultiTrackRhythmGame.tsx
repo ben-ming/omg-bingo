@@ -7,8 +7,8 @@
 //   - 4 条竖直轨道（D / F / J / K；触屏直接点下方轨道区域）
 //   - 音符从屏幕顶部一路下落，到【判定线】（约 78% 高度）时按键
 //   - 【点按音符】：
-//       ✅ 贴线 ±42px 内按中 → 完美 +2 分（青色扩散环 + 判定线闪光 + 清脆打击音）
-//       ✅ 离线 ±88px 内按中 → 良   +1 分（淡青小环 + 闪光）
+//       ✅ 贴线 ±100px 内按中 → 完美 +2 分（青色扩散环 + 判定线闪光 + 清脆打击音）
+//       ✅ 离线 ±175px 内按中 → 良   +1 分（淡青小环 + 闪光）
 //       ⚠️ 判定窗口内没有音符就按（太早按）→ 直接 MISS（扣分，不消耗音符）
 //       ⚠️ 音符落过判定线没按 → MISS
 //       💫 命中后音符【不消失】→ 继续下坠并淡出（仿 Phigros 判定后音符穿过判定线）
@@ -62,7 +62,7 @@ const TAP_H = 34;           // ⭐ 点按音符高（px）——矮方形
 const HOLD_W = 62;          // ⭐ 长按音符宽（px）——高方形（窄而高），高度=按住时长行程
 const HOLD_MIN_SEC = 0.4;   // ⭐ 长按音符最短长度（秒，随机）
 const HOLD_MAX_SEC = 1.6;   // ⭐ 长按音符最长长度（秒，随机）
-const SPEED_FACTOR = 0.72;  // ⭐ 下落速度整体放慢（约 7 折，更易上手）
+const SPEED_FACTOR = 1.15;  // ⭐ 下落速度整体加快（约 1.15 倍，更带感）
 
 // 轨道布局：⭐ 轨道与音符一样大（单轨宽 = 点按音符宽 TAP_W = 72px），4 轨紧凑居中
 const LANES = 4;
@@ -78,9 +78,9 @@ const laneCenterPct = (i: number) =>
 
 // 判定参数
 const JUDGE_PCT = 0.78;     // 判定线高度比例（打音游时聊天框隐藏，底部空间释放）
-const PERFECT_ZONE = 42;    // 完美窗口（px）→ +2（更宽容）
-const GOOD_ZONE = 88;       // 良窗口（px）→ +1
-const HOLD_EARLY_GRACE = 44;// ⭐ 长按宽容提前量（px）：头部还差一点到线就按住 → 允许
+const PERFECT_ZONE = 100;   // ⭐ 完美窗口（px）→ +2（大幅放宽，贴线 ±100px 都算完美）
+const GOOD_ZONE = 175;      // ⭐ 良窗口（px）→ +1（大幅放宽，±175px 内都算良）
+const HOLD_EARLY_GRACE = 90;// ⭐ 长按宽容提前量（px）：头部还差一大截到线就按住 → 允许
 const SPAWN_GAP = 0.7;      // 音符生成间隔（秒）≈85BPM 一拍一个（更稀疏、更简单）
 const HOLD_CHANCE = 0.18;   // 长按音符概率（更低）
 
@@ -966,7 +966,7 @@ export default function MultiTrackRhythmGame({
           分隔线在两轨正中、D/F/J/K 键位落在各轨道中心 → 与上方轨道/分隔线完全对齐 */}
       <div style={{
         position: 'absolute', left: 0, right: 0, top: `${JUDGE_PCT * 100}%`, bottom: 0,
-        zIndex: 6,
+        zIndex: 6, touchAction: 'none', // 📱 多点触控：touch-action 不继承，须在每个可点元素上声明
       }}>
         {Array.from({ length: LANES }).map((_, i) => (
           <div
@@ -982,6 +982,7 @@ export default function MultiTrackRhythmGame({
               background: 'rgba(255,255,255,0.05)',
               borderRight: i < LANES - 1 ? '1px solid rgba(255,255,255,0.14)' : 'none',
               cursor: 'pointer',
+              touchAction: 'none', // 📱 每个轨道区独立声明，手机才能同时多指按下（互不抢手势）
             }}
           />
         ))}
@@ -1166,8 +1167,8 @@ export default function MultiTrackRhythmGame({
                     （<b>触屏</b>直接点下方对应的轨道区域）
                   </RuleRow>
                   <RuleRow icon="◆" color="#9CCC65">
-                    <b>点按音符</b>（矮方形）落到<b>判定线</b>时按：贴线 ±42px 内 → <b>完美 +2</b>；
-                    稍偏 ±88px 内 → <b>良 +1</b>
+                    <b>点按音符</b>（矮方形）落到<b>判定线</b>时按：贴线 ±100px 内 → <b>完美 +2</b>；
+                    稍偏 ±175px 内 → <b>良 +1</b>（判定很宽松）
                   </RuleRow>
                   <RuleRow icon="🤚" color="#AB47BC">
                     <b>长按音符</b>（高方形，偶尔出现）：<b>头部</b>到判定线时<b>按住不放</b>
